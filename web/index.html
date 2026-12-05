@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VMagic All Body</title>
+  <link rel="stylesheet" href="src/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+        "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.0/lib/three-vrm.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="viewport">
+    <div id="dropHint">Drop a .vrm file here</div>
+  </main>
+
+  <aside id="panel">
+    <h1>VMagic All Body</h1>
+
+    <section>
+      <h2>Avatar</h2>
+      <div class="row">
+        <label class="button">Open VRM…<input id="vrmFile" type="file" accept=".vrm" hidden /></label>
+        <button id="sampleBtn">Sample avatar</button>
+      </div>
+      <p id="avatarName" class="muted">No avatar loaded</p>
+    </section>
+
+    <section>
+      <h2>Camera</h2>
+      <select id="cameraSelect"><option value="">Default camera</option></select>
+      <div class="row">
+        <button id="startBtn" class="primary">Start webcam</button>
+        <label class="button">Video file…<input id="videoFile" type="file" accept="video/*" hidden /></label>
+        <button id="stopBtn" disabled>Stop</button>
+      </div>
+      <div id="preview">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+      </div>
+    </section>
+
+    <section>
+      <h2>Tracking</h2>
+      <div class="checks">
+        <label><input type="checkbox" id="optMirror" checked /> Mirror</label>
+        <label><input type="checkbox" id="optHands" checked /> Hands &amp; fingers</label>
+        <label><input type="checkbox" id="optFace" checked /> Face &amp; head</label>
+        <label><input type="checkbox" id="optLegs" checked /> Legs</label>
+        <label><input type="checkbox" id="optMoveRoot" checked /> Move with camera</label>
+        <label><input type="checkbox" id="optGround" checked /> Keep feet on floor</label>
+        <label><input type="checkbox" id="optStagger" /> Alternate hands/face frames</label>
+      </div>
+      <label class="slider">Smoothing <input type="range" id="optSmoothing" min="0" max="1" step="0.05" value="0.5" /></label>
+      <label class="slider">Pose model
+        <select id="optPoseModel">
+          <option value="lite">Lite (fast)</option>
+          <option value="full" selected>Full</option>
+          <option value="heavy">Heavy (accurate)</option>
+        </select>
+      </label>
+      <div class="row">
+        <button id="calibrateBtn" title="Look straight at the screen, stand where you want the avatar centred, then click">Calibrate</button>
+        <label class="slider inline">Background <input type="color" id="bgColor" value="#1b1d22" /></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Status</h2>
+      <div id="gates"></div>
+      <p id="status" class="mono">Idle</p>
+      <button id="selfTestBtn" class="small">Run solver self-test</button>
+      <pre id="testOut" class="mono"></pre>
+    </section>
+  </aside>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

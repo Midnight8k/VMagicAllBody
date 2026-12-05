@@ -1,0 +1,7 @@
+# Regenerable: tools/fetch_deps.ps1, tools/convert_models.py, MediaPipe downloads
+tools/.venv/
+third_party/
+models/src/
+models/tflite/
+models/*.onnx
+models/convert.log

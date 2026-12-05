@@ -1,0 +1,68 @@
+# Checks that the packaged app in dist\VMagicAllBody runs on its own: Qt, Visual Studio and the build
+# folders are removed from PATH, then each subsystem is exercised through the packaged exe.
+# Usage: powershell -ExecutionPolicy Bypass -File native\tests\check_package.ps1 [-Vrm <file.vrm>]
+param([string]$Vrm = '')
+$ErrorActionPreference = 'Stop'
+$native = Split-Path -Parent $PSScriptRoot
+$app = Join-Path (Split-Path -Parent $native) 'dist\VMagicAllBody'
+$exe = Join-Path $app 'VMagicAllBody.exe'
+if (-not (Test-Path $exe)) { throw "no package at $app; run tools\package.ps1 first" }
+if (-not $Vrm) { $Vrm = Join-Path $native 'tests\data\VRM1_Constraint_Twist_Sample.vrm' }
+
+# Only Windows itself on PATH.
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem"
+Remove-Item Env:QT_PLUGIN_PATH -ErrorAction SilentlyContinue
+Remove-Item Env:QT_QPA_PLATFORM_PLUGIN_PATH -ErrorAction SilentlyContinue
+
+$results = [ordered]@{}
+function Invoke-Packaged([string]$name, [string[]]$arguments, [scriptblock]$ok) {
+    $output = & $exe @arguments 2>&1 | Out-String
+    $passed = ($LASTEXITCODE -eq 0) -and (& $ok $output)
+    $results[$name] = if ($passed) { 'PASS' } else { "FAIL (exit $LASTEXITCODE)`n$output" }
+}
+
+Invoke-Packaged 'solver self-test' @('--selftest') { param($o) $o -match '(\d+)/\1 passed' }
+# The face must come with its expression scores (the blendshape model is shipped and loads).
+Invoke-Packaged 'tracking models (ONNX Runtime + DirectML)' @('--image', (Join-Path $native 'tests\data\portrait.jpg'), '--seated') {
+    param($o) $o -match '"device":"DirectML"' -and $o -match '"pose":\{' -and $o -match '"blendshapes":\[' }
+$render = Join-Path $env:TEMP 'vmab_package_render.png'
+Invoke-Packaged 'avatar rendering (OpenGL, JPEG/PNG textures)' @('--render', $Vrm, '--out', $render, '--pose', 'seated') {
+    param($o) (Test-Path $render) -and $o -match 'rendered' }
+Invoke-Packaged 'microphones (Qt Multimedia)' @('--probe-mics') { param($o) $o -match 'opened' }
+
+# The GUI: the main window must appear and close cleanly.
+$proc = Start-Process $exe -PassThru
+$shown = $false
+for ($i = 0; $i -lt 40 -and -not $shown; $i++) {
+    Start-Sleep -Milliseconds 250
+    $proc.Refresh()
+    $shown = $proc.MainWindowTitle -eq 'VMagic All Body'
+}
+# While it runs, the Stream Deck control channel must answer with the app's state.
+$remote = 'not tried'
+if ($shown) {
+    try {
+        $ws = New-Object System.Net.WebSockets.ClientWebSocket
+        $ws.ConnectAsync([Uri]'ws://127.0.0.1:39590', [Threading.CancellationToken]::None).Wait(3000) | Out-Null
+        $buffer = New-Object byte[] 4096
+        $segment = New-Object System.ArraySegment[byte] -ArgumentList (, $buffer)
+        $receive = $ws.ReceiveAsync($segment, [Threading.CancellationToken]::None)
+        $remote = if ($receive.Wait(3000)) { [Text.Encoding]::UTF8.GetString($buffer, 0, $receive.Result.Count) } else { 'no answer' }
+        $ws.Dispose()
+    } catch { $remote = $_.Exception.Message }
+}
+$results['Stream Deck control channel (port 39590)'] = if ($remote -match '"event":"state"') { 'PASS' } else { "FAIL ($remote)" }
+if ($shown) { $proc.CloseMainWindow() | Out-Null }
+$exited = $proc.WaitForExit(8000)
+if (-not $exited) { $proc.Kill() }
+$results['main window opens and closes'] = if ($shown -and $exited -and $proc.ExitCode -eq 0) { 'PASS' } else { "FAIL (shown $shown, exited $exited)" }
+
+# The Stream Deck plugin file: a zip with the .sdPlugin folder at its root and '/' separators.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$pluginFile = Join-Path $app 'StreamDeck\VMagicAllBody.streamDeckPlugin'
+$entries = if (Test-Path $pluginFile) { $z = [System.IO.Compression.ZipFile]::OpenRead($pluginFile); $z.Entries.FullName; $z.Dispose() } else { @() }
+$results['Stream Deck plugin file'] = if (($entries -contains 'com.vmagicallbody.control.sdPlugin/manifest.json') -and
+    ($entries -contains 'com.vmagicallbody.control.sdPlugin/plugin.js') -and -not ($entries -like '*\*')) { 'PASS' } else { "FAIL ($($entries.Count) entries)" }
+
+$results.GetEnumerator() | ForEach-Object { '{0,-48} {1}' -f $_.Key, $_.Value }
+if ($results.Values | Where-Object { $_ -ne 'PASS' }) { exit 1 }

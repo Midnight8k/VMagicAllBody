@@ -1,0 +1,22 @@
+# Build output (CMake build trees and packaged releases)
+build*/
+dist/
+out/
+
+# Tool logs
+aqtinstall.log
+*.log
+
+# Local, per-machine settings
+.claude/settings.local.json
+.vscode/*.local.json
+
+# Python caches
+__pycache__/
+*.pyc
+
+# OS / editor junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.user

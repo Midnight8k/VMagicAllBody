@@ -1,0 +1,615 @@
+{
+ "pose_detector.onnx": {
+  "inputs": [
+   {
+    "name": "input_1",
+    "shape": [
+     1,
+     224,
+     224,
+     3
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "Identity",
+    "shape": [
+     1,
+     2254,
+     12
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_1",
+    "shape": [
+     1,
+     2254,
+     1
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "smoke": [
+   {
+    "shape": [
+     1,
+     2254,
+     12
+    ],
+    "min": -135.0415802001953,
+    "max": 137.4955291748047
+   },
+   {
+    "shape": [
+     1,
+     2254,
+     1
+    ],
+    "min": -302.9578552246094,
+    "max": -3.038837194442749
+   }
+  ]
+ },
+ "pose_landmarks_lite.onnx": {
+  "inputs": [
+   {
+    "name": "input_1",
+    "shape": [
+     1,
+     256,
+     256,
+     3
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "Identity",
+    "shape": [
+     1,
+     195
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_1",
+    "shape": [
+     1,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_2",
+    "shape": [
+     1,
+     256,
+     256,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_3",
+    "shape": [
+     1,
+     64,
+     64,
+     39
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_4",
+    "shape": [
+     1,
+     117
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "smoke": [
+   {
+    "shape": [
+     1,
+     195
+    ],
+    "min": -88.46665954589844,
+    "max": 193.87191772460938
+   },
+   {
+    "shape": [
+     1,
+     1
+    ],
+    "min": 0.0,
+    "max": 0.0
+   },
+   {
+    "shape": [
+     1,
+     256,
+     256,
+     1
+    ],
+    "min": -620.6235961914062,
+    "max": 349.71466064453125
+   },
+   {
+    "shape": [
+     1,
+     64,
+     64,
+     39
+    ],
+    "min": -58.157958984375,
+    "max": 0.39234161376953125
+   },
+   {
+    "shape": [
+     1,
+     117
+    ],
+    "min": -1.0089058876037598,
+    "max": 0.9817959666252136
+   }
+  ]
+ },
+ "pose_landmarks_full.onnx": {
+  "inputs": [
+   {
+    "name": "input_1",
+    "shape": [
+     1,
+     256,
+     256,
+     3
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "Identity",
+    "shape": [
+     1,
+     195
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_1",
+    "shape": [
+     1,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_2",
+    "shape": [
+     1,
+     256,
+     256,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_3",
+    "shape": [
+     1,
+     64,
+     64,
+     39
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_4",
+    "shape": [
+     1,
+     117
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "smoke": [
+   {
+    "shape": [
+     1,
+     195
+    ],
+    "min": -41.64955139160156,
+    "max": 187.73635864257812
+   },
+   {
+    "shape": [
+     1,
+     1
+    ],
+    "min": 0.0,
+    "max": 0.0
+   },
+   {
+    "shape": [
+     1,
+     256,
+     256,
+     1
+    ],
+    "min": -1365.968017578125,
+    "max": 227.73988342285156
+   },
+   {
+    "shape": [
+     1,
+     64,
+     64,
+     39
+    ],
+    "min": -83.76446533203125,
+    "max": 1.20212721824646
+   },
+   {
+    "shape": [
+     1,
+     117
+    ],
+    "min": -0.5280289649963379,
+    "max": 0.33074724674224854
+   }
+  ]
+ },
+ "pose_landmarks_heavy.onnx": {
+  "inputs": [
+   {
+    "name": "input_1",
+    "shape": [
+     1,
+     256,
+     256,
+     3
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "Identity",
+    "shape": [
+     1,
+     195
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_1",
+    "shape": [
+     1,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_2",
+    "shape": [
+     1,
+     256,
+     256,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_3",
+    "shape": [
+     1,
+     64,
+     64,
+     39
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_4",
+    "shape": [
+     1,
+     117
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "smoke": [
+   {
+    "shape": [
+     1,
+     195
+    ],
+    "min": -146.70309448242188,
+    "max": 183.53453063964844
+   },
+   {
+    "shape": [
+     1,
+     1
+    ],
+    "min": 9.894371032714844e-06,
+    "max": 9.894371032714844e-06
+   },
+   {
+    "shape": [
+     1,
+     256,
+     256,
+     1
+    ],
+    "min": -74.3742904663086,
+    "max": 20.82419776916504
+   },
+   {
+    "shape": [
+     1,
+     64,
+     64,
+     39
+    ],
+    "min": -111.3655776977539,
+    "max": 0.05355779826641083
+   },
+   {
+    "shape": [
+     1,
+     117
+    ],
+    "min": -2.6144375801086426,
+    "max": 2.958261489868164
+   }
+  ]
+ },
+ "hand_landmarks.onnx": {
+  "inputs": [
+   {
+    "name": "input_1",
+    "shape": [
+     1,
+     224,
+     224,
+     3
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "Identity",
+    "shape": [
+     1,
+     63
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_1",
+    "shape": [
+     1,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_2",
+    "shape": [
+     1,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_3",
+    "shape": [
+     1,
+     63
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "smoke": [
+   {
+    "shape": [
+     1,
+     63
+    ],
+    "min": 0.00013391055108513683,
+    "max": 180.08204650878906
+   },
+   {
+    "shape": [
+     1,
+     1
+    ],
+    "min": 0.005567759275436401,
+    "max": 0.005567759275436401
+   },
+   {
+    "shape": [
+     1,
+     1
+    ],
+    "min": 0.6840773224830627,
+    "max": 0.6840773224830627
+   },
+   {
+    "shape": [
+     1,
+     63
+    ],
+    "min": -0.08837674558162689,
+    "max": 0.08047491312026978
+   }
+  ]
+ },
+ "palm_detector.onnx": {
+  "inputs": [
+   {
+    "name": "input_1",
+    "shape": [
+     1,
+     192,
+     192,
+     3
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "Identity",
+    "shape": [
+     1,
+     2016,
+     18
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_1",
+    "shape": [
+     1,
+     2016,
+     1
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "smoke": [
+   {
+    "shape": [
+     1,
+     2016,
+     18
+    ],
+    "min": -29.41976547241211,
+    "max": 127.31095886230469
+   },
+   {
+    "shape": [
+     1,
+     2016,
+     1
+    ],
+    "min": -16.193912506103516,
+    "max": -4.193617820739746
+   }
+  ]
+ },
+ "face_landmarks.onnx": {
+  "inputs": [
+   {
+    "name": "input_12",
+    "shape": [
+     "unk__9721",
+     256,
+     256,
+     3
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "Identity",
+    "shape": [
+     "unk__9722",
+     1,
+     1,
+     1434
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_1",
+    "shape": [
+     "unk__9723",
+     1,
+     1,
+     1
+    ],
+    "type": "tensor(float)"
+   },
+   {
+    "name": "Identity_2",
+    "shape": [
+     "unk__9724",
+     1
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "smoke": [
+   {
+    "shape": [
+     1,
+     1,
+     1,
+     1434
+    ],
+    "min": -39.73400115966797,
+    "max": 219.7562713623047
+   },
+   {
+    "shape": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "min": -7.587327480316162,
+    "max": -7.587327480316162
+   },
+   {
+    "shape": [
+     1,
+     1
+    ],
+    "min": 0.9830998182296753,
+    "max": 0.9830998182296753
+   }
+  ]
+ },
+ "face_blendshapes.onnx": {
+  "inputs": [
+   {
+    "name": "serving_default_input_points:0",
+    "shape": [
+     1,
+     146,
+     2
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "StatefulPartitionedCall:0",
+    "shape": [
+     52
+    ],
+    "type": "tensor(float)"
+   }
+  ],
+  "smoke": [
+   {
+    "shape": [
+     52
+    ],
+    "min": 0.0002751350402832031,
+    "max": 0.9636484980583191
+   }
+  ]
+ }
+}

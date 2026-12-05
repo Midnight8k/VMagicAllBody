@@ -1,0 +1,928 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="fr" sourcelanguage="en">
+    <context>
+        <name>AvatarView</name>
+        <message>
+            <source>Could not start the avatar renderer: %1</source>
+            <translation>Impossible de démarrer le rendu de l'avatar : %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>AvatarWindow</name>
+        <message>
+            <source>VMagic All Body avatar</source>
+            <translation>VMagic All Body avatar</translation>
+        </message>
+        <message>
+            <source>cannot create an OpenGL 3.3 context</source>
+            <translation>impossible de créer un contexte OpenGL 3.3</translation>
+        </message>
+        <message>
+            <source>The transparent avatar window cannot render: %1</source>
+            <translation>La fenêtre transparente de l'avatar ne peut pas faire le rendu : %1</translation>
+        </message>
+        <message>
+            <source>Always on top</source>
+            <translation>Toujours au premier plan</translation>
+        </message>
+        <message>
+            <source>Reset view</source>
+            <translation>Réinitialiser la vue</translation>
+        </message>
+        <message>
+            <source>Background</source>
+            <translation>Arrière-plan</translation>
+        </message>
+        <message>
+            <source>Transparent (desktop, click-through)</source>
+            <translation>Transparent (bureau, les clics passent au travers)</translation>
+        </message>
+        <message>
+            <source>Solid colour (for OBS capture)</source>
+            <translation>Couleur unie (pour la capture OBS)</translation>
+        </message>
+        <message>
+            <source>Seated (upper body only)</source>
+            <translation>Assis (haut du corps uniquement)</translation>
+        </message>
+        <message>
+            <source>Ctrl+B</source>
+            <translation>Ctrl+B</translation>
+        </message>
+        <message>
+            <source>Track hands (seated)</source>
+            <translation>Suivre les mains (assis)</translation>
+        </message>
+        <message>
+            <source>Ctrl+H</source>
+            <translation>Ctrl+H</translation>
+        </message>
+        <message>
+            <source>Back to main window</source>
+            <translation>Retour à la fenêtre principale</translation>
+        </message>
+    </context>
+    <context>
+        <name>CameraPreview</name>
+        <message>
+            <source>No camera</source>
+            <translation>Aucune caméra</translation>
+        </message>
+    </context>
+    <context>
+        <name>MainWindow</name>
+        <message>
+            <source>Torso</source>
+            <translation>Torse</translation>
+        </message>
+        <message>
+            <source>Head</source>
+            <translation>Tête</translation>
+        </message>
+        <message>
+            <source>L arm</source>
+            <translation>Bras G</translation>
+        </message>
+        <message>
+            <source>R arm</source>
+            <translation>Bras D</translation>
+        </message>
+        <message>
+            <source>L hand</source>
+            <translation>Main G</translation>
+        </message>
+        <message>
+            <source>R hand</source>
+            <translation>Main D</translation>
+        </message>
+        <message>
+            <source>L fingers</source>
+            <translation>Doigts G</translation>
+        </message>
+        <message>
+            <source>R fingers</source>
+            <translation>Doigts D</translation>
+        </message>
+        <message>
+            <source>L leg</source>
+            <translation>Jambe G</translation>
+        </message>
+        <message>
+            <source>R leg</source>
+            <translation>Jambe D</translation>
+        </message>
+        <message>
+            <source>Auto-blink when not tracked</source>
+            <translation>Clignement automatique hors suivi</translation>
+        </message>
+        <message>
+            <source>Blink every 3-12 s (sometimes twice) while the camera does not see your face.</source>
+            <translation>Cligne des yeux toutes les 3–12 s (parfois deux fois) tant que la caméra ne voit pas votre visage.</translation>
+        </message>
+        <message>
+            <source>Auto-blink while tracked too</source>
+            <translation>Clignement automatique aussi pendant le suivi</translation>
+        </message>
+        <message>
+            <source>Also blink automatically while your face is tracked. Your real blinks still come through.</source>
+            <translation>Cligne aussi automatiquement pendant le suivi de votre visage. Vos vrais clignements apparaissent toujours.</translation>
+        </message>
+        <message>
+            <source>Blink on head turns and speech</source>
+            <translation>Cligner en tournant la tête et en parlant</translation>
+        </message>
+        <message>
+            <source>Extra automatic blinks when the head turns quickly or you start talking, as people do.</source>
+            <translation>Des clignements automatiques en plus quand la tête tourne vite ou que vous commencez à parler, comme on le fait naturellement.</translation>
+        </message>
+        <message>
+            <source>Small eye movements</source>
+            <translation>Petits mouvements des yeux</translation>
+        </message>
+        <message>
+            <source>The eyes glance around a little every 0.4-2 s, and look down slightly when closed.</source>
+            <translation>Les yeux regardent un peu autour toutes les 0,4–2 s et descendent légèrement quand ils sont fermés.</translation>
+        </message>
+        <message>
+            <source>Eye contact with the viewer</source>
+            <translation>Contact visuel avec le spectateur</translation>
+        </message>
+        <message>
+            <source>The eyes keep looking at the camera when the head turns (up to 25 degrees).</source>
+            <translation>Les yeux continuent de regarder la caméra quand la tête tourne (jusqu'à 25 degrés).</translation>
+        </message>
+        <message>
+            <source>Head drift when not tracked</source>
+            <translation>Mouvement de tête hors suivi</translation>
+        </message>
+        <message>
+            <source>Gentle head movement while the camera does not see your face; the eyes lead the head.</source>
+            <translation>Un léger mouvement de la tête tant que la caméra ne voit pas votre visage ; les yeux précèdent la tête.</translation>
+        </message>
+        <message>
+            <source>Breathing</source>
+            <translation>Respiration</translation>
+        </message>
+        <message>
+            <source>A slow breathing motion of chest and shoulders (about one degree).</source>
+            <translation>Un lent mouvement de respiration de la poitrine et des épaules (environ un degré).</translation>
+        </message>
+        <message>
+            <source>VMagic All Body</source>
+            <translation>VMagic All Body</translation>
+        </message>
+        <message>
+            <source>VMC sending failed: %1</source>
+            <translation>Échec de l'envoi VMC : %1</translation>
+        </message>
+        <message>
+            <source>Microphone: %1</source>
+            <translation>Microphone : %1</translation>
+        </message>
+        <message>
+            <source>The avatar is in its own transparent window.
+Drag it to move it, scroll to zoom, Ctrl+scroll to resize, Shift+scroll to turn it.
+Right-click it for options, or press Esc on it to bring it back here.
+
+OBS: add a Window Capture of "VMagic All Body avatar" and set Capture Method to "Windows 10 (1903 and up)". The Automatic and BitBlt methods cannot see a transparent window and capture only black.</source>
+            <translation>L'avatar est dans sa propre fenêtre transparente.
+Faites-le glisser pour le déplacer, molette pour zoomer, Ctrl+molette pour le redimensionner, Maj+molette pour le faire pivoter.
+Clic droit pour les options, ou appuyez sur Échap dessus pour le ramener ici.
+
+OBS : ajoutez une Capture de fenêtre de « VMagic All Body avatar » et réglez la Méthode de capture sur « Windows 10 (1903 et ultérieur) ». Les méthodes Automatique et BitBlt ne voient pas une fenêtre transparente et ne capturent que du noir.</translation>
+        </message>
+        <message>
+            <source>Bring the avatar back</source>
+            <translation>Ramener l'avatar</translation>
+        </message>
+        <message>
+            <source>Vowels: calibrated to your voice.</source>
+            <translation>Voyelles : calibrées sur votre voix.</translation>
+        </message>
+        <message>
+            <source>Vowels: built-in (not calibrated).</source>
+            <translation>Voyelles : intégrées (non calibrées).</translation>
+        </message>
+        <message>
+            <source>Could not open %1: %2</source>
+            <translation>Impossible d'ouvrir %1 : %2</translation>
+        </message>
+        <message>
+            <source>This avatar has no eyebrow shapes, so its eyebrows stay still.</source>
+            <translation>Cet avatar n'a pas de formes de sourcils, ses sourcils restent donc immobiles.</translation>
+        </message>
+        <message>
+            <source>This avatar has Perfect Sync eyebrows: each eyebrow moves on its own.</source>
+            <translation>Cet avatar a des sourcils Perfect Sync : chaque sourcil bouge séparément.</translation>
+        </message>
+        <message>
+            <source>This avatar has VRoid eyebrow shapes: both eyebrows move together.</source>
+            <translation>Cet avatar a des formes de sourcils VRoid : les deux sourcils bougent ensemble.</translation>
+        </message>
+        <message>
+            <source>This avatar has happy and sad expressions.</source>
+            <translation>Cet avatar a des expressions de joie et de tristesse.</translation>
+        </message>
+        <message>
+            <source>This avatar has a happy expression but no sad one, so sad faces don't show.</source>
+            <translation>Cet avatar a une expression de joie mais pas de tristesse, les visages tristes ne s'affichent donc pas.</translation>
+        </message>
+        <message>
+            <source>This avatar has a sad expression but no happy one, so smiles don't show.</source>
+            <translation>Cet avatar a une expression de tristesse mais pas de joie, les sourires ne s'affichent donc pas.</translation>
+        </message>
+        <message>
+            <source>This avatar has no happy or sad expressions; only the mouth follows you.</source>
+            <translation>Cet avatar n'a ni expression de joie ni de tristesse ; seule la bouche vous suit.</translation>
+        </message>
+        <message>
+            <source>Open VRM avatar</source>
+            <translation>Ouvrir un avatar VRM</translation>
+        </message>
+        <message>
+            <source>VRM avatars (*.vrm)</source>
+            <translation>Avatars VRM (*.vrm)</translation>
+        </message>
+        <message>
+            <source>Background colour</source>
+            <translation>Couleur d'arrière-plan</translation>
+        </message>
+        <message>
+            <source>Bring avatar back</source>
+            <translation>Ramener l'avatar</translation>
+        </message>
+        <message>
+            <source>Pop out avatar</source>
+            <translation>Détacher l'avatar</translation>
+        </message>
+        <message>
+            <source>Start camera</source>
+            <translation>Démarrer la caméra</translation>
+        </message>
+        <message>
+            <source>Full body</source>
+            <translation>Corps entier</translation>
+        </message>
+        <message>
+            <source>Track your whole body, legs included. Stand back so you are fully in frame. (Ctrl+B)</source>
+            <translation>Suit tout votre corps, jambes comprises. Reculez pour être entièrement dans l'image. (Ctrl+B)</translation>
+        </message>
+        <message>
+            <source>Seated</source>
+            <translation>Assis</translation>
+        </message>
+        <message>
+            <source>For sitting at a desk: tracks only your upper body, hands and face, and the avatar sits down. The camera only needs to see you from the chest up. (Ctrl+B)</source>
+            <translation>Pour être assis à un bureau : suit seulement le haut du corps, les mains et le visage, et l'avatar s'assoit. La caméra n'a besoin de vous voir qu'à partir de la poitrine. (Ctrl+B)</translation>
+        </message>
+        <message>
+            <source>Seated: tracking your upper body, hands and face.</source>
+            <translation>Assis : suivi du haut du corps, des mains et du visage.</translation>
+        </message>
+        <message>
+            <source>Full body: tracking everything the camera sees.</source>
+            <translation>Corps entier : suivi de tout ce que voit la caméra.</translation>
+        </message>
+        <message>
+            <source>Ctrl+B</source>
+            <translation>Ctrl+B</translation>
+        </message>
+        <message>
+            <source>Ctrl+H</source>
+            <translation>Ctrl+H</translation>
+        </message>
+        <message>
+            <source>Starting and stopping hand tracking works in Seated mode.</source>
+            <translation>Démarrer et arrêter le suivi des mains fonctionne en mode Assis.</translation>
+        </message>
+        <message>
+            <source>Show only the avatar in a borderless, see-through window on your desktop.</source>
+            <translation>Affiche uniquement l'avatar dans une fenêtre transparente et sans bordure sur votre bureau.</translation>
+        </message>
+        <message>
+            <source>Error</source>
+            <translation>Erreur</translation>
+        </message>
+        <message>
+            <source>Loading models…</source>
+            <translation>Chargement des modèles…</translation>
+        </message>
+        <message>
+            <source>Avatar</source>
+            <translation>Avatar</translation>
+        </message>
+        <message>
+            <source>No avatar loaded. Open a .vrm or drop one on the window.</source>
+            <translation>Aucun avatar chargé. Ouvrez un .vrm ou déposez-en un sur la fenêtre.</translation>
+        </message>
+        <message>
+            <source>Open VRM…</source>
+            <translation>Ouvrir un VRM…</translation>
+        </message>
+        <message>
+            <source>Background…</source>
+            <translation>Arrière-plan…</translation>
+        </message>
+        <message>
+            <source>Pick a solid colour, e.g. green for chroma keying in OBS.</source>
+            <translation>Choisissez une couleur unie, par exemple du vert pour l'incrustation dans OBS.</translation>
+        </message>
+        <message>
+            <source>Show the tracking skeleton instead</source>
+            <translation>Afficher le squelette de suivi à la place</translation>
+        </message>
+        <message>
+            <source>Use Windows setting</source>
+            <translation>Utiliser le réglage de Windows</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>Clair</translation>
+        </message>
+        <message>
+            <source>Dark</source>
+            <translation>Sombre</translation>
+        </message>
+        <message>
+            <source>App theme</source>
+            <translation>Thème de l'application</translation>
+        </message>
+        <message>
+            <source>Language</source>
+            <translation>Langue</translation>
+        </message>
+        <message>
+            <source>The new language is used after the app restarts. Restart now?</source>
+            <translation>La nouvelle langue est utilisée après le redémarrage de l'application. Redémarrer maintenant ?</translation>
+        </message>
+        <message>
+            <source>Restart now</source>
+            <translation>Redémarrer maintenant</translation>
+        </message>
+        <message>
+            <source>Later</source>
+            <translation>Plus tard</translation>
+        </message>
+        <message>
+            <source>Expressions</source>
+            <translation>Expressions</translation>
+        </message>
+        <message>
+            <source>Happy when you smile</source>
+            <translation>Joyeux quand vous souriez</translation>
+        </message>
+        <message>
+            <source>Smile and the avatar looks happy.</source>
+            <translation>Souriez et l'avatar a l'air joyeux.</translation>
+        </message>
+        <message>
+            <source>Sad when you look sad</source>
+            <translation>Triste quand vous avez l'air triste</translation>
+        </message>
+        <message>
+            <source>Turn the corners of your mouth down (raising the inner eyebrows helps) and the avatar looks sad.</source>
+            <translation>Baissez les coins de la bouche (lever l'intérieur des sourcils aide) et l'avatar a l'air triste.</translation>
+        </message>
+        <message>
+            <source>Follow my eyes</source>
+            <translation>Suivre mes yeux</translation>
+        </message>
+        <message>
+            <source>The avatar's eyes look where yours do. Where your eyes rest while you look at the screen is learned in the first second of tracking (and again on Calibrate). Off: the idle animation moves the eyes.</source>
+            <translation>Les yeux de l'avatar regardent là où regardent les vôtres. La position de vos yeux quand vous regardez l'écran est apprise pendant la première seconde de suivi (et de nouveau lors de la calibration). Désactivé : l'animation au repos fait bouger les yeux.</translation>
+        </message>
+        <message>
+            <source>How easily a smile or a sad face shows on the avatar.</source>
+            <translation>Avec quelle facilité un sourire ou un visage triste apparaît sur l'avatar.</translation>
+        </message>
+        <message>
+            <source>Expression sensitivity</source>
+            <translation>Sensibilité des expressions</translation>
+        </message>
+        <message>
+            <source>Sensitivity</source>
+            <translation>Sensibilité</translation>
+        </message>
+        <message>
+            <source>Big expressions only</source>
+            <translation>Grandes expressions seulement</translation>
+        </message>
+        <message>
+            <source>Small expressions too</source>
+            <translation>Petites expressions aussi</translation>
+        </message>
+        <message>
+            <source>Open an avatar to see whether it has happy and sad expressions.</source>
+            <translation>Ouvrez un avatar pour voir s'il a des expressions de joie et de tristesse.</translation>
+        </message>
+        <message>
+            <source>Eyebrows</source>
+            <translation>Sourcils</translation>
+        </message>
+        <message>
+            <source>Track eyebrows</source>
+            <translation>Suivre les sourcils</translation>
+        </message>
+        <message>
+            <source>Raise or lower your eyebrows and the avatar follows. Your relaxed eyebrow height is learned in the first second of tracking (and again on Calibrate).</source>
+            <translation>Levez ou baissez les sourcils et l'avatar suit. La hauteur de vos sourcils au repos est apprise pendant la première seconde de suivi (et de nouveau lors de la calibration).</translation>
+        </message>
+        <message>
+            <source>How far the avatar's eyebrows move for a given movement of yours.</source>
+            <translation>À quel point les sourcils de l'avatar bougent pour un même mouvement des vôtres.</translation>
+        </message>
+        <message>
+            <source>Eyebrow strength</source>
+            <translation>Intensité des sourcils</translation>
+        </message>
+        <message>
+            <source>Strength</source>
+            <translation>Intensité</translation>
+        </message>
+        <message>
+            <source>Subtle</source>
+            <translation>Discret</translation>
+        </message>
+        <message>
+            <source>Strong</source>
+            <translation>Fort</translation>
+        </message>
+        <message>
+            <source>Open an avatar to see whether it has eyebrow shapes.</source>
+            <translation>Ouvrez un avatar pour voir s'il a des formes de sourcils.</translation>
+        </message>
+        <message>
+            <source>Idle animation</source>
+            <translation>Animation au repos</translation>
+        </message>
+        <message>
+            <source>Keeps the avatar alive. It only fills in what tracking does not provide, so tracked movement always wins.</source>
+            <translation>Garde l'avatar vivant. Elle ne complète que ce que le suivi ne fournit pas, donc le mouvement suivi a toujours la priorité.</translation>
+        </message>
+        <message>
+            <source>Camera</source>
+            <translation>Caméra</translation>
+        </message>
+        <message>
+            <source>Image as delivered</source>
+            <translation>Image telle quelle</translation>
+        </message>
+        <message>
+            <source>Rotate image 180°</source>
+            <translation>Faire pivoter l'image de 180°</translation>
+        </message>
+        <message>
+            <source>Flip image vertically</source>
+            <translation>Retourner l'image verticalement</translation>
+        </message>
+        <message>
+            <source>Use this if the camera preview is upside down. Remembered per camera.</source>
+            <translation>Utilisez ceci si l'aperçu de la caméra est à l'envers. Mémorisé pour chaque caméra.</translation>
+        </message>
+        <message>
+            <source>Orientation (if the preview is upside down)</source>
+            <translation>Orientation (si l'aperçu est à l'envers)</translation>
+        </message>
+        <message>
+            <source>Preview</source>
+            <translation>Aperçu</translation>
+        </message>
+        <message>
+            <source>Tracking</source>
+            <translation>Suivi</translation>
+        </message>
+        <message>
+            <source>Lite (fastest)</source>
+            <translation>Lite (le plus rapide)</translation>
+        </message>
+        <message>
+            <source>Full</source>
+            <translation>Full</translation>
+        </message>
+        <message>
+            <source>Heavy (most accurate)</source>
+            <translation>Heavy (le plus précis)</translation>
+        </message>
+        <message>
+            <source>GPU (DirectML)</source>
+            <translation>GPU (DirectML)</translation>
+        </message>
+        <message>
+            <source>CPU</source>
+            <translation>CPU</translation>
+        </message>
+        <message>
+            <source>Pose model</source>
+            <translation>Modèle de pose</translation>
+        </message>
+        <message>
+            <source>Run on</source>
+            <translation>Exécuter sur</translation>
+        </message>
+        <message>
+            <source>Track</source>
+            <translation>Suivre</translation>
+        </message>
+        <message>
+            <source>Mirror (move like a reflection)</source>
+            <translation>Miroir (bouger comme un reflet)</translation>
+        </message>
+        <message>
+            <source>Hands &amp;&amp; fingers</source>
+            <translation>Mains &amp;&amp; doigts</translation>
+        </message>
+        <message>
+            <source>Face &amp;&amp; head</source>
+            <translation>Visage &amp;&amp; tête</translation>
+        </message>
+        <message>
+            <source>Legs (full body)</source>
+            <translation>Jambes (corps entier)</translation>
+        </message>
+        <message>
+            <source>Move with me in the camera image</source>
+            <translation>Bouger avec moi dans l'image de la caméra</translation>
+        </message>
+        <message>
+            <source>Lean forward and back (seated)</source>
+            <translation>Se pencher en avant et en arrière (assis)</translation>
+        </message>
+        <message>
+            <source>Keep feet on the floor</source>
+            <translation>Garder les pieds au sol</translation>
+        </message>
+        <message>
+            <source>Responsive</source>
+            <translation>Réactif</translation>
+        </message>
+        <message>
+            <source>Steady</source>
+            <translation>Stable</translation>
+        </message>
+        <message>
+            <source>Smoothing</source>
+            <translation>Lissage</translation>
+        </message>
+        <message>
+            <source>Calibrate</source>
+            <translation>Calibrer</translation>
+        </message>
+        <message>
+            <source>Look straight at the screen from where the avatar should be centred, sitting as you normally sit and with a relaxed face, then click Calibrate. Keep looking at the screen for a second afterwards.</source>
+            <translation>Regardez l'écran bien en face depuis l'endroit où l'avatar doit être centré, assis comme d'habitude et le visage détendu, puis cliquez sur Calibrer. Continuez à regarder l'écran une seconde de plus.</translation>
+        </message>
+        <message>
+            <source>Voice</source>
+            <translation>Voix</translation>
+        </message>
+        <message>
+            <source>Move the mouth when I talk</source>
+            <translation>Bouger la bouche quand je parle</translation>
+        </message>
+        <message>
+            <source>Lip sync from the microphone, together with the camera: while you talk, your voice picks the mouth shape (A, I, U, E, O); when you are silent, the camera drives the mouth.</source>
+            <translation>Synchronisation labiale avec le microphone, en plus de la caméra : quand vous parlez, votre voix choisit la forme de la bouche (A, I, U, E, O) ; quand vous vous taisez, la caméra anime la bouche.</translation>
+        </message>
+        <message>
+            <source>Microphone level</source>
+            <translation>Niveau du microphone</translation>
+        </message>
+        <message>
+            <source>Off</source>
+            <translation>Désactivé</translation>
+        </message>
+        <message>
+            <source>Higher picks up quieter speech; lower ignores more background noise.</source>
+            <translation>Plus haut capte une voix plus faible ; plus bas ignore davantage le bruit de fond.</translation>
+        </message>
+        <message>
+            <source>Microphone</source>
+            <translation>Microphone</translation>
+        </message>
+        <message>
+            <source>Level</source>
+            <translation>Niveau</translation>
+        </message>
+        <message>
+            <source>Ignore more noise</source>
+            <translation>Ignorer plus de bruit</translation>
+        </message>
+        <message>
+            <source>Hear quiet speech</source>
+            <translation>Entendre une voix faible</translation>
+        </message>
+        <message>
+            <source>Calibrate vowels…</source>
+            <translation>Calibrer les voyelles…</translation>
+        </message>
+        <message>
+            <source>Say A, I, U, E, O once so the mouth shapes match your own voice.</source>
+            <translation>Dites A, I, U, E, O une fois pour que les formes de la bouche correspondent à votre voix.</translation>
+        </message>
+        <message>
+            <source>Use default vowels</source>
+            <translation>Utiliser les voyelles par défaut</translation>
+        </message>
+        <message>
+            <source>Using the built-in vowels.</source>
+            <translation>Voyelles intégrées utilisées.</translation>
+        </message>
+        <message>
+            <source>Output</source>
+            <translation>Sortie</translation>
+        </message>
+        <message>
+            <source>VMC output</source>
+            <translation>Sortie VMC</translation>
+        </message>
+        <message>
+            <source>Stream your pose to VSeeFace, Warudo or VMagicMirror. Turn on their VMC receiver on the same port.</source>
+            <translation>Envoyez votre pose à VSeeFace, Warudo ou VMagicMirror. Activez leur récepteur VMC sur le même port.</translation>
+        </message>
+        <message>
+            <source>Send over VMC</source>
+            <translation>Envoyer par VMC</translation>
+        </message>
+        <message>
+            <source>Host</source>
+            <translation>Hôte</translation>
+        </message>
+        <message>
+            <source>Port</source>
+            <translation>Port</translation>
+        </message>
+        <message>
+            <source>Microphone access was denied. Allow it in Windows Settings &gt; Privacy &gt; Microphone.</source>
+            <translation>L'accès au microphone a été refusé. Autorisez-le dans Paramètres Windows &gt; Confidentialité &gt; Microphone.</translation>
+        </message>
+        <message>
+            <source>Turn on "Move the mouth when I talk" and pick your microphone first.</source>
+            <translation>Activez d'abord « Bouger la bouche quand je parle » et choisissez votre microphone.</translation>
+        </message>
+        <message>
+            <source>Vowels calibrated to your voice.</source>
+            <translation>Voyelles calibrées sur votre voix.</translation>
+        </message>
+        <message>
+            <source>Camera access was denied. Allow it in Windows Settings &gt; Privacy &gt; Camera.</source>
+            <translation>L'accès à la caméra a été refusé. Autorisez-le dans Paramètres Windows &gt; Confidentialité &gt; Caméra.</translation>
+        </message>
+        <message>
+            <source>Selected camera is no longer available.</source>
+            <translation>La caméra sélectionnée n'est plus disponible.</translation>
+        </message>
+        <message>
+            <source>Camera error: %1</source>
+            <translation>Erreur de la caméra : %1</translation>
+        </message>
+        <message>
+            <source>Calibrated head direction and avatar position; re-measuring your relaxed face and sitting position.</source>
+            <translation>Direction de la tête et position de l'avatar calibrées ; nouvelle mesure de votre visage détendu et de votre position assise.</translation>
+        </message>
+        <message>
+            <source>No face tracked: re-centred the avatar but kept the previous head calibration.</source>
+            <translation>Aucun visage suivi : l'avatar a été recentré, mais la calibration précédente de la tête est conservée.</translation>
+        </message>
+        <message>
+            <source>Stop camera</source>
+            <translation>Arrêter la caméra</translation>
+        </message>
+        <message>
+            <source>Hand tracking started.</source>
+            <translation>Suivi des mains démarré.</translation>
+        </message>
+        <message>
+            <source>Hand tracking stopped: the hands rest on the lap.</source>
+            <translation>Suivi des mains arrêté : les mains reposent sur les genoux.</translation>
+        </message>
+        <message>
+            <source>Stop hand tracking</source>
+            <translation>Arrêter le suivi des mains</translation>
+        </message>
+        <message>
+            <source>Start hand tracking</source>
+            <translation>Démarrer le suivi des mains</translation>
+        </message>
+        <message>
+            <source>Seated: stop tracking your arms and hands (they rest on the lap), or start again. Ctrl+H works from any window.</source>
+            <translation>Assis : arrête de suivre vos bras et vos mains (ils reposent sur les genoux), ou reprend. Ctrl+H fonctionne depuis n'importe quelle fenêtre.</translation>
+        </message>
+        <message>
+            <source>Available in Seated mode.</source>
+            <translation>Disponible en mode Assis.</translation>
+        </message>
+        <message>
+            <source>Lean toward the camera or back in your chair and the avatar leans with you. Your normal sitting distance is measured when you start; Calibrate measures it again.</source>
+            <translation>Penchez-vous vers la caméra ou en arrière dans votre chaise et l'avatar se penche avec vous. Votre distance habituelle assis est mesurée au démarrage ; Calibrer la mesure de nouveau.</translation>
+        </message>
+        <message>
+            <source>Available in Seated mode (Full body already follows your whole torso).</source>
+            <translation>Disponible en mode Assis (Corps entier suit déjà tout votre torse).</translation>
+        </message>
+        <message>
+            <source>The camera image was upside down, so it is now flipped (saved for this camera; change it under Camera).</source>
+            <translation>L'image de la caméra était à l'envers, elle est donc maintenant retournée (mémorisé pour cette caméra ; modifiable dans Caméra).</translation>
+        </message>
+        <message>
+            <source>VMC output: %1</source>
+            <translation>Sortie VMC : %1</translation>
+        </message>
+        <message>
+            <source>Tracking models are not loaded.</source>
+            <translation>Les modèles de suivi ne sont pas chargés.</translation>
+        </message>
+        <message>
+            <source>Could not load tracking models: %1</source>
+            <translation>Impossible de charger les modèles de suivi : %1</translation>
+        </message>
+        <message>
+            <source>Inference failed: %1</source>
+            <translation>Échec de l'inférence : %1</translation>
+        </message>
+        <message>
+            <source>● Voice detected</source>
+            <translation>● Voix détectée</translation>
+        </message>
+        <message>
+            <source>○ Listening</source>
+            <translation>○ À l'écoute</translation>
+        </message>
+        <message>
+            <source>%1: tracking</source>
+            <translation>%1 : suivi</translation>
+        </message>
+        <message>
+            <source>%1: not tracking</source>
+            <translation>%1 : non suivi</translation>
+        </message>
+        <message>
+            <source>Models ready on %1. Start the camera to begin tracking.</source>
+            <translation>Modèles prêts sur %1. Démarrez la caméra pour commencer le suivi.</translation>
+        </message>
+        <message>
+            <source>Tracking at %1 fps on %2
+pose %3 ms · hands %4 ms · face %5 ms</source>
+            <translation>Suivi à %1 i/s sur %2
+pose %3 ms · mains %4 ms · visage %5 ms</translation>
+        </message>
+    </context>
+    <context>
+        <name>MicrophoneInput</name>
+        <message>
+            <source>no microphone selected</source>
+            <translation>aucun microphone sélectionné</translation>
+        </message>
+        <message>
+            <source>the microphone reports no usable audio format</source>
+            <translation>le microphone n'indique aucun format audio utilisable</translation>
+        </message>
+        <message>
+            <source>the microphone could not be opened (error %1)</source>
+            <translation>impossible d'ouvrir le microphone (erreur %1)</translation>
+        </message>
+        <message>
+            <source>the microphone stopped (error %1)</source>
+            <translation>le microphone s'est arrêté (erreur %1)</translation>
+        </message>
+    </context>
+    <context>
+        <name>SkeletonView</name>
+        <message>
+            <source>Drag to orbit, scroll to zoom. Green = face direction.</source>
+            <translation>Faites glisser pour tourner autour, molette pour zoomer. Vert = direction du visage.</translation>
+        </message>
+    </context>
+    <context>
+        <name>TrackingWorker</name>
+        <message>
+            <source>GPU (DirectML)</source>
+            <translation>GPU (DirectML)</translation>
+        </message>
+        <message>
+            <source>CPU (or partial GPU fallback)</source>
+            <translation>CPU (ou GPU en partie)</translation>
+        </message>
+    </context>
+    <context>
+        <name>VmcSender</name>
+        <message>
+            <source>"%1" is not an IP address</source>
+            <translation>« %1 » n'est pas une adresse IP</translation>
+        </message>
+        <message>
+            <source>Port must be between 1 and 65535</source>
+            <translation>Le port doit être compris entre 1 et 65535</translation>
+        </message>
+    </context>
+    <context>
+        <name>VowelCalibrationDialog</name>
+        <message>
+            <source>"ah", as in "father" (Japanese あ)</source>
+            <translation>« a », comme dans « papa » (あ en japonais)</translation>
+        </message>
+        <message>
+            <source>"ee", as in "see" (Japanese い)</source>
+            <translation>« i », comme dans « lit » (い en japonais)</translation>
+        </message>
+        <message>
+            <source>"oo", as in "food", lips relaxed (Japanese う)</source>
+            <translation>« ou », comme dans « fou », lèvres détendues (う en japonais)</translation>
+        </message>
+        <message>
+            <source>"eh", as in "bed" (Japanese え)</source>
+            <translation>« é », comme dans « été » (え en japonais)</translation>
+        </message>
+        <message>
+            <source>"oh", as in "go", without gliding (Japanese お)</source>
+            <translation>« o », comme dans « mot », sans changer de son (お en japonais)</translation>
+        </message>
+        <message>
+            <source>Calibrate vowels</source>
+            <translation>Calibrer les voyelles</translation>
+        </message>
+        <message>
+            <source>Say each vowel in your normal voice and hold it steady, as if singing it, until the bar is full. The next vowel starts on its own.</source>
+            <translation>Dites chaque voyelle avec votre voix habituelle et tenez-la, comme si vous la chantiez, jusqu'à ce que la barre soit pleine. La voyelle suivante commence toute seule.</translation>
+        </message>
+        <message>
+            <source>Start</source>
+            <translation>Commencer</translation>
+        </message>
+        <message>
+            <source>Use these vowels</source>
+            <translation>Utiliser ces voyelles</translation>
+        </message>
+        <message>
+            <source>Press Start when you are ready.</source>
+            <translation>Appuyez sur Commencer quand vous êtes prêt.</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Réessayer</translation>
+        </message>
+        <message>
+            <source>Listening…</source>
+            <translation>À l'écoute…</translation>
+        </message>
+        <message>
+            <source>Vowel %1 of %2</source>
+            <translation>Voyelle %1 sur %2</translation>
+        </message>
+        <message>
+            <source>The microphone stopped. Check it in the main window, then try again.</source>
+            <translation>Le microphone s'est arrêté. Vérifiez-le dans la fenêtre principale, puis réessayez.</translation>
+        </message>
+        <message>
+            <source>I can barely hear you. Speak a little louder, move closer to the microphone, or raise Sensitivity in the main window.</source>
+            <translation>Je vous entends à peine. Parlez un peu plus fort, rapprochez-vous du microphone ou augmentez la Sensibilité dans la fenêtre principale.</translation>
+        </message>
+        <message>
+            <source>Got it. Next vowel…</source>
+            <translation>C'est noté. Voyelle suivante…</translation>
+        </message>
+        <message>
+            <source>Done</source>
+            <translation>Terminé</translation>
+        </message>
+        <message>
+            <source>"%1" and "%2" sounded almost the same, so the avatar may mix them up. You can use these vowels anyway, or try again and exaggerate the mouth shapes a little.</source>
+            <translation>« %1 » et « %2 » se ressemblaient beaucoup, l'avatar risque donc de les confondre. Vous pouvez utiliser ces voyelles quand même, ou réessayer en exagérant un peu les formes de la bouche.</translation>
+        </message>
+        <message>
+            <source>All five vowels recorded. Click "Use these vowels" to keep them.</source>
+            <translation>Les cinq voyelles sont enregistrées. Cliquez sur « Utiliser ces voyelles » pour les garder.</translation>
+        </message>
+    </context>
+    <context>
+        <name>VrmAvatar</name>
+        <message>
+            <source>cannot open %1: %2</source>
+            <translation>impossible d'ouvrir %1 : %2</translation>
+        </message>
+        <message>
+            <source>file is larger than 1 GB</source>
+            <translation>le fichier dépasse 1 Go</translation>
+        </message>
+        <message>
+            <source>Untitled avatar</source>
+            <translation>Avatar sans nom</translation>
+        </message>
+        <message>
+            <source>%1 by %2 (%3)</source>
+            <translation>%1 par %2 (%3)</translation>
+        </message>
+        <message>
+            <source>this glTF file has no VRM extension</source>
+            <translation>ce fichier glTF n'a pas l'extension VRM</translation>
+        </message>
+        <message>
+            <source>a skin uses %1 joints; at most %2 are supported</source>
+            <translation>un skin utilise %1 os ; %2 au maximum sont pris en charge</translation>
+        </message>
+        <message>
+            <source>the VRM has no hips bone</source>
+            <translation>le VRM n'a pas d'os de hanches</translation>
+        </message>
+    </context>
+</TS>

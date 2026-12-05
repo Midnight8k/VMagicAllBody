@@ -1,0 +1,77 @@
+{
+  "Actions": [
+    {
+      "Icon": "imgs/actions/stand",
+      "Name": "Stand (full body)",
+      "States": [{ "Image": "imgs/keys/stand" }, { "Image": "imgs/keys/stand_on" }],
+      "DisableAutomaticStates": true,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Switch to Full body mode. Lit while Full body is on.",
+      "UUID": "com.vmagicallbody.control.stand"
+    },
+    {
+      "Icon": "imgs/actions/sit",
+      "Name": "Sit (seated)",
+      "States": [{ "Image": "imgs/keys/sit" }, { "Image": "imgs/keys/sit_on" }],
+      "DisableAutomaticStates": true,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Switch to Seated mode. Lit while Seated is on.",
+      "UUID": "com.vmagicallbody.control.sit"
+    },
+    {
+      "Icon": "imgs/actions/handson",
+      "Name": "Start hand tracking",
+      "States": [{ "Image": "imgs/keys/handson" }, { "Image": "imgs/keys/handson_on" }],
+      "DisableAutomaticStates": true,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Seated: track your arms and hands. Lit while they are tracked.",
+      "UUID": "com.vmagicallbody.control.handson"
+    },
+    {
+      "Icon": "imgs/actions/handsoff",
+      "Name": "Stop hand tracking",
+      "States": [{ "Image": "imgs/keys/handsoff" }, { "Image": "imgs/keys/handsoff_on" }],
+      "DisableAutomaticStates": true,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Seated: stop tracking your arms and hands (they rest on the lap). Lit while stopped.",
+      "UUID": "com.vmagicallbody.control.handsoff"
+    },
+    {
+      "Icon": "imgs/actions/sit",
+      "Name": "Stand / sit toggle",
+      "States": [{ "Image": "imgs/keys/toggle_stand" }, { "Image": "imgs/keys/toggle_sit" }],
+      "DisableAutomaticStates": true,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Switch between Full body and Seated. Shows the current mode.",
+      "UUID": "com.vmagicallbody.control.bodytoggle"
+    },
+    {
+      "Icon": "imgs/actions/handson",
+      "Name": "Hand tracking toggle",
+      "States": [{ "Image": "imgs/keys/toggle_handson" }, { "Image": "imgs/keys/toggle_handsoff" }],
+      "DisableAutomaticStates": true,
+      "SupportedInMultiActions": true,
+      "Tooltip": "Seated: start or stop tracking your arms and hands. Shows whether they are tracked.",
+      "UUID": "com.vmagicallbody.control.handstoggle"
+    },
+    {
+      "Icon": "imgs/actions/calibrate",
+      "Name": "Calibrate",
+      "States": [{ "Image": "imgs/keys/calibrate" }],
+      "SupportedInMultiActions": true,
+      "Tooltip": "Calibrate: look straight at the screen, sitting as you normally sit, with a relaxed face.",
+      "UUID": "com.vmagicallbody.control.calibrate"
+    }
+  ],
+  "SDKVersion": 2,
+  "Author": "VMagicAllBody",
+  "Category": "VMagic All Body",
+  "CategoryIcon": "imgs/category",
+  "CodePath": "plugin.html",
+  "Description": "Control VMagic All Body: stand or sit, start or stop hand tracking, calibrate. The keys light up to show the app's current mode.",
+  "Name": "VMagic All Body",
+  "Icon": "imgs/plugin",
+  "Version": "1.0.0",
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Software": { "MinimumVersion": "5.0" }
+}
