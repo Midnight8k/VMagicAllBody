@@ -143,6 +143,7 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
 - **When the app is closed,** keys show as not active and a press shows Stream Deck's warning triangle. The plugin reconnects by itself within 2 s of the app starting.
 - **How it connects:** the app runs a WebSocket server on `127.0.0.1:39590`, reachable from this PC only. Connections from websites are refused, so a web page open in your browser can't drive the app. The protocol is described in `src/app/RemoteControl.h`, so other tools can use it too.
 - **Source:** `streamdeck/com.vmagicallbody.control.sdPlugin/` (plain HTML/JavaScript, no build step). `tools/make_streamdeck_icons.py` draws its key images.
+- **More:** [streamdeck/README.md](streamdeck/README.md) explains how the plugin works, how to develop and debug it, how to add a key, and how to troubleshoot it.
 
 **Pop out avatar** (command bar) moves the avatar into a borderless, see-through window on your desktop (a "desktop mascot"). Clicks on empty areas go through to the windows behind it.
 - **Move it:** drag the avatar.

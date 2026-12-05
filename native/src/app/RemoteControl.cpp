@@ -10,7 +10,9 @@
 
 namespace {
 
-constexpr qint64 kMaxMessageBytes = 4096; // commands are tiny
+// Limits that keep a misbehaving local client from using memory or sockets without bound. Commands
+// are tiny, and a Stream Deck plugin plus a few test or automation tools never need more clients.
+constexpr qint64 kMaxMessageBytes = 4096;
 constexpr int kMaxClients = 8;
 
 QString bodyModeName(BodyMode mode)
@@ -25,6 +27,7 @@ RemoteControl::RemoteControl(QObject *parent)
     , m_server(new QWebSocketServer(QStringLiteral("VMagicAllBody"), QWebSocketServer::NonSecureMode, this))
 {
     m_server->setMaxPendingConnections(kMaxClients);
+    // Browsers send an Origin header with every WebSocket handshake; refuse websites (see originAllowed).
     connect(m_server, &QWebSocketServer::originAuthenticationRequired, this,
             [](QWebSocketCorsAuthenticator *auth) { auth->setAllowed(originAllowed(auth->origin())); });
     connect(m_server, &QWebSocketServer::newConnection, this, &RemoteControl::onNewConnection);
@@ -34,6 +37,7 @@ RemoteControl::~RemoteControl() = default;
 
 bool RemoteControl::listen(quint16 port, QString *error)
 {
+    // 127.0.0.1 only: other machines on the network can never reach the control channel.
     if (m_server->listen(QHostAddress::LocalHost, port))
         return true;
     if (error)
@@ -43,6 +47,8 @@ bool RemoteControl::listen(quint16 port, QString *error)
 
 bool RemoteControl::originAllowed(const QString &origin)
 {
+    // Allowed: no origin (a native client such as Node, Python or the Stream Deck software), and "null"
+    // or a file: URL (a local HTML page such as the Stream Deck plugin itself).
     if (origin.isEmpty() || origin == QLatin1String("null") || origin.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
         return true;
     const QUrl url(origin);
@@ -60,6 +66,7 @@ void RemoteControl::onNewConnection()
             client->deleteLater();
             continue;
         }
+        // Each client is owned by this object and removed when it disconnects.
         client->setParent(this);
         client->setMaxAllowedIncomingMessageSize(kMaxMessageBytes);
         client->setMaxAllowedIncomingFrameSize(kMaxMessageBytes);
@@ -69,6 +76,7 @@ void RemoteControl::onNewConnection()
             m_clients.removeAll(client);
             client->deleteLater();
         });
+        // A new client learns the current state at once, so a Stream Deck key is right from the start.
         send(client, stateMessage());
     }
 }
@@ -81,6 +89,9 @@ void RemoteControl::onMessage(QWebSocket *client, const QString &text)
     auto fail = [&](const QString &why) {
         send(client, QString::fromUtf8(QJsonDocument(QJsonObject{{"event", "error"}, {"message", why}}).toJson(QJsonDocument::Compact)));
     };
+    // Each command only emits a request; MainWindow carries it out exactly as if its own control had
+    // been used, and the resulting change comes back through setState() to every client. "toggle" is
+    // resolved here against the last published state.
     if (command == QLatin1String("setBodyMode")) {
         const QString v = value.toString();
         if (v == QLatin1String("seated"))
@@ -109,6 +120,7 @@ void RemoteControl::onMessage(QWebSocket *client, const QString &text)
 
 void RemoteControl::setState(const State &state)
 {
+    // MainWindow publishes on every related change; only real changes reach the clients.
     if (state == m_state)
         return;
     m_state = state;

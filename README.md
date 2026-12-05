@@ -64,7 +64,7 @@ VMagicAllBody/
 │   │   ├── avatar/               glTF/VRM loader, spring bones, MToon renderer (GLSL shaders)
 │   │   ├── audio/                Microphone input and the lip-sync voice analyser
 │   │   └── output/               VMC Protocol sender (OSC over UDP)
-│   ├── streamdeck/               Stream Deck plugin (plain HTML/JS, no build step)
+│   ├── streamdeck/               Stream Deck plugin (plain HTML/JS, no build step) and its guide
 │   ├── translations/             Qt Linguist .ts files: pt_BR, es, fr, ja
 │   ├── resources/                App icon in every size
 │   ├── models/                   Converted ONNX models (generated, not committed; see below)
@@ -232,7 +232,24 @@ If you need BitBlt, right-click the avatar and choose **Background → Solid col
 
 ### Stream Deck
 
-Double-click `StreamDeck\VMagicAllBody.streamDeckPlugin` in the packaged folder. The **VMagic All Body** category adds seven keys: Stand, Sit, Start and Stop hand tracking, a Stand/sit toggle, a Hand tracking toggle, and Calibrate. Keys light up to show the current state and reconnect by themselves within 2 s of the app starting.
+A bundled Stream Deck plugin controls the app from physical keys, even while OBS or a game has the focus. Double-click `StreamDeck\VMagicAllBody.streamDeckPlugin` in the packaged folder to install it. Stream Deck then shows a **VMagic All Body** category with seven keys:
+
+| Key | What it does | Lit (teal) while |
+|---|---|---|
+| **Stand (full body)** | switches to Full body | Full body is on |
+| **Sit (seated)** | switches to Seated | Seated is on |
+| **Start hand tracking** | tracks the arms and hands in Seated mode | hands are tracked |
+| **Stop hand tracking** | hands rest on the lap (Seated mode) | hand tracking is stopped |
+| **Stand / sit toggle** | switches between the two | shows the current mode |
+| **Hand tracking toggle** | starts or stops hand tracking | shows whether hands are tracked |
+| **Calibrate** | same as the Calibrate button; a tick confirms | — |
+
+- **Live state:** the keys follow the app's state, whatever changed it (a key, the app's buttons, Ctrl+B or Ctrl+H).
+- **App closed:** while the app is closed, the keys show as not active and a press shows Stream Deck's warning triangle.
+- **Reconnecting:** the plugin finds the app within 2 s of it starting, and reconnects by itself after a restart.
+- **Under the hood:** the plugin is plain HTML/JavaScript with no build step (`native/streamdeck/`). It talks to the app over the [local control API](#local-control-api).
+
+The [Stream Deck guide](native/streamdeck/README.md) covers the details: a sequence diagram of how it works, developing and debugging the plugin, adding a new key, tests and troubleshooting.
 
 ### Local control API
 
@@ -303,6 +320,7 @@ The details are in [native/README.md: Verification](native/README.md#verificatio
 | Document | Contents |
 |---|---|
 | [native/README.md](native/README.md) | The complete user guide and technical reference for the desktop app |
+| [native/streamdeck/README.md](native/streamdeck/README.md) | The Stream Deck plugin: install, keys, protocol, architecture, development and tests |
 | [web/README.md](web/README.md) | The browser prototype and its solver |
 | [docs/VMagicMirror-hand-tracking-RE.md](docs/VMagicMirror-hand-tracking-RE.md) | Research notes on how VMagicMirror tracks hands |
 | [docs/VMagicMirror-idle-animation-RE.md](docs/VMagicMirror-idle-animation-RE.md) | Research notes on VMagicMirror's blinks, eye motion and idle animation |
