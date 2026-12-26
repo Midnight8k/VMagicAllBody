@@ -10,6 +10,7 @@
 
 namespace {
 
+// At 100 % text size; the switch grows with the text (see scaled()).
 constexpr int kTrackWidth = 40;
 constexpr int kTrackHeight = 20;
 constexpr int kTextGap = 12;
@@ -20,6 +21,21 @@ constexpr qreal kKnobHoverGrow = 2.0;
 constexpr int kAnimationMs = 150;  // small element: 100-150 ms, decelerating
 constexpr int kMinTextWidth = 120; // narrowest the label gets before wrapping word by word
 constexpr qreal kSettledEpsilon = 1.0e-6;
+
+int scaled(int size)
+{
+    return static_cast<int>(std::lround(size * Theme::instance().textScale()));
+}
+
+int trackWidth()
+{
+    return scaled(kTrackWidth);
+}
+
+int trackHeight()
+{
+    return scaled(kTrackHeight);
+}
 
 } // namespace
 
@@ -41,7 +57,7 @@ ToggleSwitch::ToggleSwitch(const QString &text, QWidget *parent)
 
 int ToggleSwitch::textLeft() const
 {
-    return kFocusMargin + kTrackWidth + kTextGap;
+    return kFocusMargin + trackWidth() + kTextGap;
 }
 
 QRect ToggleSwitch::textBounds(int width) const
@@ -60,7 +76,7 @@ QSize ToggleSwitch::minimumSizeHint() const
 
 int ToggleSwitch::heightForWidth(int width) const
 {
-    const int line = std::max(kTrackHeight, QFontMetrics(font()).height()) + 2 * kFocusMargin;
+    const int line = std::max(trackHeight(), QFontMetrics(font()).height()) + 2 * kFocusMargin;
     if (text().isEmpty())
         return line;
     return std::max(line, textBounds(width).height() + 2 * kFocusMargin);
@@ -85,13 +101,20 @@ QSize ToggleSwitch::sizeHint() const
 {
     const QFontMetrics fm(font());
     const int textWidth = text().isEmpty() ? 0 : kTextGap + fm.horizontalAdvance(text());
-    const int height = std::max(kTrackHeight, fm.height()) + 2 * kFocusMargin;
-    return {kFocusMargin + kTrackWidth + textWidth + kFocusMargin, height};
+    const int height = std::max(trackHeight(), fm.height()) + 2 * kFocusMargin;
+    return {kFocusMargin + trackWidth() + textWidth + kFocusMargin, height};
 }
 
 bool ToggleSwitch::hitButton(const QPoint &pos) const
 {
     return rect().contains(pos);
+}
+
+void ToggleSwitch::changeEvent(QEvent *event)
+{
+    if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+        updateGeometry(); // the label may wrap differently now
+    QCheckBox::changeEvent(event);
 }
 
 void ToggleSwitch::enterEvent(QEnterEvent *event)
@@ -118,13 +141,13 @@ void ToggleSwitch::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing);
     const bool enabled = isEnabled();
     // The track sits beside the first line of the label (centred when the label is one line).
-    const int firstLine = std::max(kTrackHeight, QFontMetrics(font()).height()) + 2 * kFocusMargin;
-    const QRectF track(kFocusMargin + 0.5, (std::min(height(), firstLine) - kTrackHeight) / 2.0 + 0.5, kTrackWidth - 1.0,
-                       kTrackHeight - 1.0);
+    const int firstLine = std::max(trackHeight(), QFontMetrics(font()).height()) + 2 * kFocusMargin;
+    const QRectF track(kFocusMargin + 0.5, (std::min(height(), firstLine) - trackHeight()) / 2.0 + 0.5, trackWidth() - 1.0,
+                       trackHeight() - 1.0);
     const qreal radius = track.height() / 2.0;
 
     if (hasFocus()) { // keyboard focus only (see ModernStyle::polish)
-        p.setPen(QPen(t.focusStroke, 2.0));
+        p.setPen(QPen(t.focusStroke, t.focusWidth));
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(track.adjusted(-3, -3, 3, 3), radius + 3, radius + 3);
     }
@@ -141,6 +164,7 @@ void ToggleSwitch::paintEvent(QPaintEvent *)
     p.drawRoundedRect(track, radius, radius);
 
     qreal knob = kKnobOff + (kKnobOn - kKnobOff) * m_position + (m_hovered && enabled ? kKnobHoverGrow : 0.0);
+    knob *= Theme::instance().textScale();
     knob = std::min(knob, track.height() - 4.0);
     const qreal travel = track.width() - track.height();
     const QPointF centre(track.left() + track.height() / 2.0 + travel * m_position, track.center().y());

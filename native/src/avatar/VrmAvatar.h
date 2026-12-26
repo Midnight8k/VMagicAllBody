@@ -6,6 +6,7 @@
 
 #include <QMatrix4x4>
 #include <QString>
+#include <QStringList>
 
 #include <algorithm>
 #include <array>
@@ -90,6 +91,8 @@ public:
     QString browDescription() const;
     // Whether the model has the happy (VRM 0.x "joy") and sad ("sorrow") expressions.
     bool hasHappy() const { return !m_expressions[Happy].binds.empty(); }
+    // Whether the happy expression leaves the eyelids to the tracked blinks (see splitHappy()).
+    bool happyKeepsEyesOpen() const { return !m_expressions[HappyEyes].binds.empty(); }
     bool hasSad() const { return !m_expressions[Sad].binds.empty(); }
     // Height of the hips joint above the floor in the rest pose, and in the current pose.
     float restHipsHeight() const { return m_restHipsHeight; }
@@ -106,11 +109,13 @@ private:
     VrmAvatar();
 
     // BrowUpLeft..BrowInnerUp: Perfect Sync (ARKit-named) eyebrow expressions, one side each.
+    // HappyEyes: the smiling closed eyes of VRoid's happy face, see splitHappy().
     // BrowUp/BrowDown: VRoid eyebrow morph targets (Fcl_BRW_Surprised/Angry), both sides together; only
     // used when the model has no Perfect Sync eyebrows.
     enum ExpressionSlot : int {
         BlinkLeft, BlinkRight, Aa, Ih, Ou, Ee, Oh, Happy, LookLeft, LookRight, LookUp, LookDown,
-        BrowUpLeft, BrowUpRight, BrowDownLeft, BrowDownRight, BrowInnerUp, BrowUp, BrowDown, Sad, SlotCount,
+        BrowUpLeft, BrowUpRight, BrowDownLeft, BrowDownRight, BrowInnerUp, BrowUp, BrowDown, Sad, HappyEyes,
+        SlotCount,
     };
     // VRM look-at range map: gaze angles up to inputMax (degrees) map linearly onto 0..output
     // (eye bone degrees, or expression weight for expression-based look-at).
@@ -143,6 +148,11 @@ private:
     void parseMaterials(const QJsonObject &vrm0);
     void parseExpressions(const QJsonObject &ext);
     void parseBrows(const QJsonObject &vrm);
+    // VRoid's happy face (Fcl_ALL_Joy) shuts the eyes. Replaces it with its own eyebrow and mouth parts and
+    // moves the eyes to HappyEyes, so that the avatar's eyes close only when the user's do.
+    void splitHappy();
+    // Morph target names of a mesh (glTF extras.targetNames), empty when the file has none.
+    QStringList morphNames(int mesh) const;
     void parseConstraints();
     void parseLookAt(const QJsonObject &vrm);
     void applyGaze(float yaw, float pitch, std::array<float, SlotCount> &values);
@@ -161,6 +171,7 @@ private:
     LookAtRange m_lookVerticalDown;
     LookAtRange m_lookVerticalUp;
     std::array<Expression, SlotCount> m_expressions{};
+    bool m_combinedBlink = false; // one blink shape for both eyes
     std::vector<NodeConstraint> m_constraints;
     NodePose m_rest;
     NodePose m_pose;

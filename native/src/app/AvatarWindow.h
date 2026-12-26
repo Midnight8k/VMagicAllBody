@@ -19,7 +19,9 @@ class VrmAvatar;
 // Frameless, per-pixel transparent desktop window showing only the avatar ("desktop mascot").
 // The avatar is rendered offscreen and composited as an ARGB image, so fully transparent pixels let
 // mouse clicks through to the windows behind. Drag the avatar to move the window, scroll to zoom,
-// Ctrl+scroll to resize, double-click to reset the view, right-click for options.
+// Ctrl+scroll to resize, double-click to reset the view, right-click for options. With the keyboard:
+// moveCameraByKey() for the view, Ctrl+arrows to move the window, Ctrl+plus/minus to resize it, the menu key
+// for options, Esc to go back to the main window.
 class AvatarWindow : public QWidget
 {
     Q_OBJECT
@@ -72,6 +74,7 @@ private:
     void releaseGl();
     void setAlwaysOnTop(bool on);
     void resetView();
+    void resizeBy(float factor); // around the bottom centre
 
     std::unique_ptr<VrmAvatar> m_avatar;
     std::unique_ptr<QOpenGLContext> m_context;

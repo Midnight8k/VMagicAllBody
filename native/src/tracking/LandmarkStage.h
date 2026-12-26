@@ -15,8 +15,9 @@
 float sigmoid(float x);
 
 // Crops `roi` into a size x size RGB tensor in [0,1] and runs `model`, keeping the requested outputs.
+// `samples`: see cropToTensor.
 bool runOnRoi(OnnxModel &model, const RgbView &image, const Roi &roi, int size, std::span<const int> outputIndices,
-              std::vector<float> &input, std::vector<std::vector<float>> &outputs, QString *error);
+              std::vector<float> &input, std::vector<std::vector<float>> &outputs, QString *error, int samples = 1);
 
 // Maps a landmark given in model-input pixels (x, y, z) back to image-normalized coordinates.
 // z is returned in the same scale as x (fraction of image width).

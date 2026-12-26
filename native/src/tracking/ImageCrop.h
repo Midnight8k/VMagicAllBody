@@ -39,8 +39,9 @@ Roi transformRoi(Roi roi, int imageWidth, int imageHeight, float scaleX, float s
 Roi letterboxRoi(int imageWidth, int imageHeight);
 
 // Samples the ROI into a size x size x 3 float tensor (NHWC, RGB) with bilinear filtering.
-// Pixels outside the image are black.
-void cropToTensor(const RgbView &image, const Roi &roi, int size, TensorRange range, float *out);
+// Pixels outside the image are black. `samples` > 1 averages samples x samples points per output pixel,
+// for crops that shrink the image: small details (eyelids, irises, glasses frames) then flicker less.
+void cropToTensor(const RgbView &image, const Roi &roi, int size, TensorRange range, float *out, int samples = 1);
 
 // Maps a point given in crop-normalized coordinates ([0,1] across the ROI) to image-normalized coordinates.
 QPointF projectToImage(const Roi &roi, float u, float v, int imageWidth, int imageHeight);

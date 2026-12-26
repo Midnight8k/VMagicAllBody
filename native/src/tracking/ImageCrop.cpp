@@ -1,6 +1,7 @@
 #include "tracking/ImageCrop.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -47,43 +48,52 @@ Roi letterboxRoi(int imageWidth, int imageHeight)
     return Roi{0.5f, 0.5f, side / static_cast<float>(imageWidth), side / static_cast<float>(imageHeight), 0.0f};
 }
 
-void cropToTensor(const RgbView &image, const Roi &roi, int size, TensorRange range, float *out)
+void cropToTensor(const RgbView &image, const Roi &roi, int size, TensorRange range, float *out, int samples)
 {
+    samples = std::max(1, samples);
     const float wPx = roi.width * static_cast<float>(image.width);
     const float hPx = roi.height * static_cast<float>(image.height);
     const float cxPx = roi.cx * static_cast<float>(image.width);
     const float cyPx = roi.cy * static_cast<float>(image.height);
     const float c = std::cos(roi.rotation);
     const float s = std::sin(roi.rotation);
-    const float scale = range == TensorRange::ZeroToOne ? 1.0f / 255.0f : 2.0f / 255.0f;
+    const float scale = (range == TensorRange::ZeroToOne ? 1.0f : 2.0f) / 255.0f / static_cast<float>(samples * samples);
     const float offset = range == TensorRange::ZeroToOne ? 0.0f : -1.0f;
-    const float inv = 1.0f / static_cast<float>(size);
+    const float inv = 1.0f / static_cast<float>(size * samples);
 
     auto pixel = [&image](int x, int y, int ch) -> float {
         if (x < 0 || y < 0 || x >= image.width || y >= image.height)
             return 0.0f;
         return static_cast<float>(image.data[y * image.stride + x * 3 + ch]);
     };
+    // Adds the image at crop sample (u, v), interpolated, to `sum`.
+    auto addSample = [&](int u, int v, std::array<float, 3> &sum) {
+        const float dx = ((static_cast<float>(u) + 0.5f) * inv - 0.5f) * wPx;
+        const float dy = ((static_cast<float>(v) + 0.5f) * inv - 0.5f) * hPx;
+        // Sample position in pixel-centre coordinates.
+        const float x = cxPx + dx * c - dy * s - 0.5f;
+        const float y = cyPx + dx * s + dy * c - 0.5f;
+        const int x0 = static_cast<int>(std::floor(x));
+        const int y0 = static_cast<int>(std::floor(y));
+        const float fx = x - static_cast<float>(x0);
+        const float fy = y - static_cast<float>(y0);
+        for (int ch = 0; ch < 3; ++ch) {
+            const float top = pixel(x0, y0, ch) * (1.0f - fx) + pixel(x0 + 1, y0, ch) * fx;
+            const float bottom = pixel(x0, y0 + 1, ch) * (1.0f - fx) + pixel(x0 + 1, y0 + 1, ch) * fx;
+            sum[static_cast<size_t>(ch)] += top * (1.0f - fy) + bottom * fy;
+        }
+    };
 
     for (int v = 0; v < size; ++v) {
-        const float b = (static_cast<float>(v) + 0.5f) * inv - 0.5f;
         for (int u = 0; u < size; ++u) {
-            const float a = (static_cast<float>(u) + 0.5f) * inv - 0.5f;
-            const float dx = a * wPx;
-            const float dy = b * hPx;
-            // Sample position in pixel-centre coordinates.
-            const float x = cxPx + dx * c - dy * s - 0.5f;
-            const float y = cyPx + dx * s + dy * c - 0.5f;
-            const int x0 = static_cast<int>(std::floor(x));
-            const int y0 = static_cast<int>(std::floor(y));
-            const float fx = x - static_cast<float>(x0);
-            const float fy = y - static_cast<float>(y0);
-            float *dst = out + (static_cast<qsizetype>(v) * size + u) * 3;
-            for (int ch = 0; ch < 3; ++ch) {
-                const float top = pixel(x0, y0, ch) * (1.0f - fx) + pixel(x0 + 1, y0, ch) * fx;
-                const float bottom = pixel(x0, y0 + 1, ch) * (1.0f - fx) + pixel(x0 + 1, y0 + 1, ch) * fx;
-                dst[ch] = (top * (1.0f - fy) + bottom * fy) * scale + offset;
+            std::array<float, 3> sum{};
+            for (int j = 0; j < samples; ++j) {
+                for (int i = 0; i < samples; ++i)
+                    addSample(u * samples + i, v * samples + j, sum);
             }
+            float *dst = out + (static_cast<qsizetype>(v) * size + u) * 3;
+            for (int ch = 0; ch < 3; ++ch)
+                dst[ch] = sum[static_cast<size_t>(ch)] * scale + offset;
         }
     }
 }

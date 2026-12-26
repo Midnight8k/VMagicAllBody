@@ -2,7 +2,86 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="pt_BR" sourcelanguage="en">
     <context>
+        <name>AppearanceDialog</name>
+        <message>
+            <source>Appearance</source>
+            <translation>Aparência</translation>
+        </message>
+        <message>
+            <source>Use Windows setting</source>
+            <translation>Usar a configuração do Windows</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>Claro</translation>
+        </message>
+        <message>
+            <source>Dark</source>
+            <translation>Escuro</translation>
+        </message>
+        <message>
+            <source>High contrast</source>
+            <translation>Alto contraste</translation>
+        </message>
+        <message>
+            <source>A Windows contrast theme is on, so the app uses its colours.</source>
+            <translation>Um tema de contraste do Windows está ativado, então o aplicativo usa as cores dele.</translation>
+        </message>
+        <message>
+            <source>Windows font (%1)</source>
+            <translation>Fonte do Windows (%1)</translation>
+        </message>
+        <message>
+            <source>%1%</source>
+            <translation>%1%</translation>
+        </message>
+        <message>
+            <source>Theme</source>
+            <translation>Tema</translation>
+        </message>
+        <message>
+            <source>Black and white with strong outlines. Works with light and dark.</source>
+            <translation>Preto e branco com contornos fortes. Funciona com o claro e o escuro.</translation>
+        </message>
+        <message>
+            <source>Font</source>
+            <translation>Fonte</translation>
+        </message>
+        <message>
+            <source>The first fonts in the list are the easiest to read.</source>
+            <translation>As primeiras fontes da lista são as mais fáceis de ler.</translation>
+        </message>
+        <message>
+            <source>Text size</source>
+            <translation>Tamanho do texto</translation>
+        </message>
+        <message>
+            <source>In the main window, Ctrl+Plus and Ctrl+Minus change it too, and Ctrl+0 goes back to the Windows setting.</source>
+            <translation>Na janela principal, Ctrl+Mais e Ctrl+Menos também o alteram, e Ctrl+0 volta à configuração do Windows.</translation>
+        </message>
+        <message>
+            <source>Reset</source>
+            <translation>Redefinir</translation>
+        </message>
+        <message>
+            <source>Go back to the Windows theme, font and text size.</source>
+            <translation>Voltar ao tema, à fonte e ao tamanho do texto do Windows.</translation>
+        </message>
+        <message>
+            <source>Use Windows setting (%1%)</source>
+            <translation>Usar a configuração do Windows (%1%)</translation>
+        </message>
+    </context>
+    <context>
         <name>AvatarView</name>
+        <message>
+            <source>Avatar</source>
+            <translation>Avatar</translation>
+        </message>
+        <message>
+            <source>Arrow keys turn the view, plus and minus zoom, Page Up and Page Down move it, Home resets it.</source>
+            <translation>As setas giram a visão, mais e menos dão zoom, Page Up e Page Down a movem, Home a redefine.</translation>
+        </message>
         <message>
             <source>Could not start the avatar renderer: %1</source>
             <translation>Não foi possível iniciar o renderizador do avatar: %1</translation>
@@ -13,6 +92,10 @@
         <message>
             <source>VMagic All Body avatar</source>
             <translation>VMagic All Body avatar</translation>
+        </message>
+        <message>
+            <source>Arrow keys turn the view, plus and minus zoom, Home resets it. Ctrl with the arrow keys moves the window, Ctrl with plus or minus resizes it. The menu key opens the options, Escape goes back to the main window.</source>
+            <translation>As setas giram a visão, mais e menos dão zoom, Home a redefine. Ctrl com as setas move a janela, Ctrl com mais ou menos a redimensiona. A tecla de menu abre as opções, Esc volta à janela principal.</translation>
         </message>
         <message>
             <source>cannot create an OpenGL 3.3 context</source>
@@ -66,12 +149,36 @@
     <context>
         <name>CameraPreview</name>
         <message>
+            <source>Camera preview</source>
+            <translation>Prévia da câmera</translation>
+        </message>
+        <message>
             <source>No camera</source>
             <translation>Nenhuma câmera</translation>
         </message>
     </context>
     <context>
         <name>MainWindow</name>
+        <message>
+            <source>About</source>
+            <translation>Sobre</translation>
+        </message>
+        <message>
+            <source>Version %1</source>
+            <translation>Versão %1</translation>
+        </message>
+        <message>
+            <source>Licenses</source>
+            <translation>Licenças</translation>
+        </message>
+        <message>
+            <source>Open log folder</source>
+            <translation>Abrir pasta de logs</translation>
+        </message>
+        <message>
+            <source>If something goes wrong, the log and crash reports here help to find out why. They stay on this PC.</source>
+            <translation>Se algo der errado, o log e os relatórios de falha desta pasta ajudam a descobrir o motivo. Eles ficam neste PC.</translation>
+        </message>
         <message>
             <source>Torso</source>
             <translation>Tronco</translation>
@@ -301,12 +408,28 @@ OBS: adicione uma Captura de janela de "VMagic All Body avatar" e defina o Méto
             <translation>Mostra só o avatar em uma janela transparente e sem bordas na sua área de trabalho.</translation>
         </message>
         <message>
+            <source>Appearance</source>
+            <translation>Aparência</translation>
+        </message>
+        <message>
+            <source>Light or dark, high contrast, font and text size. (Ctrl+,)</source>
+            <translation>Claro ou escuro, alto contraste, fonte e tamanho do texto. (Ctrl+,)</translation>
+        </message>
+        <message>
+            <source>Text size: %1%</source>
+            <translation>Tamanho do texto: %1%</translation>
+        </message>
+        <message>
             <source>Error</source>
             <translation>Erro</translation>
         </message>
         <message>
             <source>Loading models…</source>
             <translation>Carregando modelos…</translation>
+        </message>
+        <message>
+            <source>Settings</source>
+            <translation>Configurações</translation>
         </message>
         <message>
             <source>Avatar</source>
@@ -335,18 +458,6 @@ OBS: adicione uma Captura de janela de "VMagic All Body avatar" e defina o Méto
         <message>
             <source>Use Windows setting</source>
             <translation>Usar a configuração do Windows</translation>
-        </message>
-        <message>
-            <source>Light</source>
-            <translation>Claro</translation>
-        </message>
-        <message>
-            <source>Dark</source>
-            <translation>Escuro</translation>
-        </message>
-        <message>
-            <source>App theme</source>
-            <translation>Tema do app</translation>
         </message>
         <message>
             <source>Language</source>
@@ -391,6 +502,14 @@ OBS: adicione uma Captura de janela de "VMagic All Body avatar" e defina o Méto
         <message>
             <source>The avatar's eyes look where yours do. Where your eyes rest while you look at the screen is learned in the first second of tracking (and again on Calibrate). Off: the idle animation moves the eyes.</source>
             <translation>Os olhos do avatar olham para onde os seus olham. A posição dos seus olhos enquanto você olha para a tela é aprendida no primeiro segundo de rastreamento (e de novo ao Calibrar). Desligado: a animação ociosa move os olhos.</translation>
+        </message>
+        <message>
+            <source>I wear glasses</source>
+            <translation>Eu uso óculos</translation>
+        </message>
+        <message>
+            <source>Turn this on if you wear glasses: reflections and frames can hide your eyes from the camera. Blinks then need less eyelid movement and the gaze is steadier. Winks have to be clearer. After changing it, look at the screen for a second.</source>
+            <translation>Ligue se você usa óculos: reflexos e a armação podem esconder seus olhos da câmera. As piscadas passam a precisar de menos movimento das pálpebras e o olhar fica mais estável. Piscar com um olho só precisa ser mais claro. Depois de mudar, olhe para a tela por um segundo.</translation>
         </message>
         <message>
             <source>How easily a smile or a sad face shows on the avatar.</source>
@@ -593,6 +712,10 @@ OBS: adicione uma Captura de janela de "VMagic All Body avatar" e defina o Méto
             <translation>Desligado</translation>
         </message>
         <message>
+            <source>Microphone sensitivity</source>
+            <translation>Sensibilidade do microfone</translation>
+        </message>
+        <message>
             <source>Higher picks up quieter speech; lower ignores more background noise.</source>
             <translation>Mais alto capta fala mais baixa; mais baixo ignora mais ruído de fundo.</translation>
         </message>
@@ -683,6 +806,14 @@ OBS: adicione uma Captura de janela de "VMagic All Body avatar" e defina o Méto
         <message>
             <source>No face tracked: re-centred the avatar but kept the previous head calibration.</source>
             <translation>Nenhum rosto rastreado: o avatar foi recentralizado, mas a calibração anterior da cabeça foi mantida.</translation>
+        </message>
+        <message>
+            <source>Camera started.</source>
+            <translation>Câmera iniciada.</translation>
+        </message>
+        <message>
+            <source>Camera stopped.</source>
+            <translation>Câmera parada.</translation>
         </message>
         <message>
             <source>Stop camera</source>
@@ -788,6 +919,14 @@ pose %3 ms · mãos %4 ms · rosto %5 ms</translation>
     </context>
     <context>
         <name>SkeletonView</name>
+        <message>
+            <source>Tracking skeleton</source>
+            <translation>Esqueleto de rastreamento</translation>
+        </message>
+        <message>
+            <source>Arrow keys turn the view, plus and minus zoom, Home resets it.</source>
+            <translation>As setas giram a visão, mais e menos dão zoom, Home a redefine.</translation>
+        </message>
         <message>
             <source>Drag to orbit, scroll to zoom. Green = face direction.</source>
             <translation>Arraste para girar, use a roda do mouse para dar zoom. Verde = direção do rosto.</translation>
@@ -923,6 +1062,17 @@ pose %3 ms · mãos %4 ms · rosto %5 ms</translation>
         <message>
             <source>the VRM has no hips bone</source>
             <translation>o VRM não tem o osso do quadril</translation>
+        </message>
+    </context>
+    <context>
+        <name>main</name>
+        <message>
+            <source>VMagic All Body</source>
+            <translation>VMagic All Body</translation>
+        </message>
+        <message>
+            <source>VMagic All Body is already running but does not respond. Close it in Task Manager, then try again.</source>
+            <translation>O VMagic All Body já está em execução, mas não responde. Feche-o no Gerenciador de Tarefas e tente de novo.</translation>
         </message>
     </context>
 </TS>

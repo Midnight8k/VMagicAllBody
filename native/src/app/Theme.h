@@ -11,6 +11,8 @@ class QApplication;
 struct ThemeTokens
 {
     bool dark = true;
+    bool highContrast = false;
+    int focusWidth = 2;          // keyboard focus ring, in pixels
     QColor solidBackgroundBase;  // window background
     QColor cardBackground;       // grouped content (cards, panels, menus)
     QColor controlFill;          // buttons, inputs
@@ -31,11 +33,19 @@ struct ThemeTokens
     QColor cautionForeground;
     QColor criticalForeground;
     QColor criticalBackground;
-    QColor subtleFillHover;      // hover on borderless items (tabs, menu items)
+    QColor subtleFillHover;      // hover on borderless items (tabs)
+    // The skeleton view; its bones are >= 3:1 against its background.
+    QColor viewportBackground;
+    QColor viewportGrid;
+    QColor viewportText;
+    QColor boneLeft;
+    QColor boneRight;
+    QColor boneCentre;
+    QColor faceDirection;
 };
 
-// Modular type scale (Minor Third, 1.2) on a 16 px body at 96 DPI, in points so it follows the
-// Windows text scaling setting. At most four of these are used on one screen.
+// Modular type scale (Minor Third, 1.2) on a 16 px body at 96 DPI, in points so it follows the display
+// scaling; Theme::textScale() is applied on top. At most four of these are used on one screen.
 struct TypeScale
 {
     static constexpr double kRatio = 1.2;
@@ -45,8 +55,8 @@ struct TypeScale
     static constexpr double title = body * kRatio * kRatio; // ms(2) ~ 23 px: page titles
 };
 
-// Installs the app-wide look (style, palette, font, style sheet) and keeps it in step with the
-// Windows light/dark setting while the app runs.
+// Installs the app-wide look (style, palette, font, style sheet) and keeps it in step with Windows
+// (light/dark, contrast themes, text size) while the app runs. Every choice is saved and applied at once.
 class Theme : public QObject
 {
     Q_OBJECT
@@ -54,11 +64,34 @@ class Theme : public QObject
 public:
     static Theme &instance();
 
+    static constexpr int kMinTextSize = 100; // per cent
+    static constexpr int kMaxTextSize = 200;
+    static constexpr int kTextSizes[] = {100, 110, 125, 150, 175, 200};
+
     void install(QApplication &app);
     // Light, dark, or Qt::ColorScheme::Unknown to follow Windows. Saved and applied immediately.
     void setColorSchemePreference(Qt::ColorScheme scheme);
     Qt::ColorScheme colorSchemePreference() const { return m_preference; }
+    // Black on white or white on black, for both light and dark. A Windows contrast theme always wins.
+    void setHighContrastPreference(bool on);
+    bool highContrastPreference() const { return m_highContrast; }
+    // Font family of the interface; empty for the Windows one. A font that is no longer installed is ignored.
+    void setFontPreference(const QString &family);
+    QString fontPreference() const { return m_font; }
+    // Text size in per cent (kMinTextSize..kMaxTextSize); 0 follows the Windows accessibility setting.
+    void setTextSizePreference(int percent);
+    int textSizePreference() const { return m_textSize; }
+    // The next larger (+1) or smaller (-1) text size.
+    void stepTextSize(int direction);
+    void resetPreferences();
+
+    double textScale() const; // 1.0 = 100 %
     const ThemeTokens &tokens() const { return m_tokens; }
+    static QString defaultFontFamily();
+    // Windows Settings > Accessibility > Text size, in per cent.
+    static int windowsTextSize();
+    // Whether a Windows contrast theme is on.
+    static bool windowsHighContrast();
     // Windows "Animation effects" off -> animations become instant (no Qt-wide equivalent exists).
     static bool reducedMotion();
     // WCAG 2.2 contrast ratio between two colours (1..21).
@@ -70,10 +103,19 @@ signals:
 private:
     Theme() = default;
     void apply();
+    void followWindows(); // applies again if a Windows setting changed that Qt does not report
     static ThemeTokens makeTokens(bool dark, const QColor &systemAccent);
-    static QString styleSheet(const ThemeTokens &t);
+    static ThemeTokens makeHighContrastTokens(bool dark);
+    static ThemeTokens makeWindowsContrastTokens();
+    static QString styleSheet(const ThemeTokens &t, double textScale);
 
     QApplication *m_app = nullptr;
     Qt::ColorScheme m_preference = Qt::ColorScheme::Unknown;
+    bool m_highContrast = false;
+    QString m_font;
+    int m_textSize = 0;
+    // The Windows settings that the current look was made with.
+    int m_windowsTextSize = 100;
+    bool m_windowsContrast = false;
     ThemeTokens m_tokens;
 };

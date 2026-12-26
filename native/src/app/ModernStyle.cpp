@@ -16,7 +16,6 @@ namespace {
 constexpr int kIndicatorSize = 20;
 constexpr qreal kIndicatorRadius = 4.0;
 constexpr qreal kFocusRadius = 4.0;
-constexpr qreal kFocusWidth = 2.0;
 constexpr qreal kChevronHalfWidth = 4.0;
 constexpr qreal kChevronHalfHeight = 2.5;
 
@@ -114,8 +113,9 @@ void ModernStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
         painter->setRenderHint(QPainter::Antialiasing);
         const QPointF c = QRectF(option->rect).center();
         QPainterPath chevron;
-        const qreal w = kChevronHalfWidth;
-        const qreal h = kChevronHalfHeight;
+        const qreal scale = Theme::instance().textScale();
+        const qreal w = kChevronHalfWidth * scale;
+        const qreal h = kChevronHalfHeight * scale;
         switch (element) {
         case PE_IndicatorArrowDown:
             chevron.moveTo(c.x() - w, c.y() - h);
@@ -145,10 +145,12 @@ void ModernStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *op
         return;
     }
     case PE_FrameFocusRect: {
+        if (qobject_cast<const QTabBar *>(widget)) // the style sheet frames the whole tab; this would cross its text
+            return;
         // Visible, rounded keyboard focus ring (WCAG 2.4.7) in the focus colour.
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
-        painter->setPen(QPen(t.focusStroke, kFocusWidth));
+        painter->setPen(QPen(t.focusStroke, t.focusWidth));
         painter->setBrush(Qt::NoBrush);
         painter->drawRoundedRect(QRectF(option->rect).adjusted(1, 1, -1, -1), kFocusRadius, kFocusRadius);
         painter->restore();

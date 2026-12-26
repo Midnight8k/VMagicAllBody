@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <utility>
 
 namespace {
 
@@ -223,6 +224,7 @@ bool VrmAvatar::parseVrm(QString *error)
     parseMaterials(vrm);
     parseExpressions(vrm);
     parseBrows(vrm);
+    splitHappy();
     parseLookAt(vrm);
 
     m_morphWeights.resize(m_model.meshes.size());
@@ -516,6 +518,7 @@ void VrmAvatar::parseExpressions(const QJsonObject &vrm)
         }
     }
     // Models with only a combined blink: drive it from both eyes.
+    m_combinedBlink = m_expressions[BlinkLeft].binds.empty() && m_expressions[BlinkRight].binds.empty();
     for (int slot : {BlinkLeft, BlinkRight}) {
         if (m_expressions[static_cast<size_t>(slot)].binds.empty())
             m_expressions[static_cast<size_t>(slot)] = blink;
@@ -587,23 +590,62 @@ void VrmAvatar::parseBrows(const QJsonObject &vrm)
     // VRoid: eyebrow morph targets on the face mesh, named in the glTF mesh's extras.targetNames
     // ("Fcl_BRW_Surprised" raises both eyebrows, "Fcl_BRW_Angry" lowers and frowns; VRM 1.0 exports may
     // prefix them, e.g. "Face_Blendshape.Fcl_BRW_Angry").
-    const QJsonArray meshes = m_model.json[QStringLiteral("meshes")].toArray();
-    for (int mesh = 0; mesh < meshes.size(); ++mesh) {
-        const QJsonObject m = meshes[mesh].toObject();
-        QJsonArray names = m[QStringLiteral("extras")].toObject()[QStringLiteral("targetNames")].toArray();
-        if (names.isEmpty()) {
-            const QJsonArray prims = m[QStringLiteral("primitives")].toArray();
-            if (!prims.isEmpty())
-                names = prims[0].toObject()[QStringLiteral("extras")].toObject()[QStringLiteral("targetNames")].toArray();
-        }
+    for (int mesh = 0; mesh < static_cast<int>(m_model.meshes.size()); ++mesh) {
+        const QStringList names = morphNames(mesh);
         for (int k = 0; k < names.size(); ++k) {
-            const QString name = names[k].toString();
+            const QString &name = names[k];
             if (name.endsWith(QLatin1String("Fcl_BRW_Surprised"), Qt::CaseInsensitive))
                 addBind(m_expressions[BrowUp], mesh, k, kFullMorphWeight);
             else if (name.endsWith(QLatin1String("Fcl_BRW_Angry"), Qt::CaseInsensitive))
                 addBind(m_expressions[BrowDown], mesh, k, kFullMorphWeight);
         }
     }
+}
+
+QStringList VrmAvatar::morphNames(int mesh) const
+{
+    const QJsonObject m = m_model.json[QStringLiteral("meshes")].toArray().at(mesh).toObject();
+    QJsonArray names = m[QStringLiteral("extras")].toObject()[QStringLiteral("targetNames")].toArray();
+    if (names.isEmpty()) // some exporters put them on the primitives
+        names = m[QStringLiteral("primitives")].toArray().at(0).toObject()[QStringLiteral("extras")].toObject()[QStringLiteral("targetNames")].toArray();
+    QStringList result;
+    result.reserve(names.size());
+    for (const QJsonValue &name : std::as_const(names))
+        result << name.toString();
+    return result;
+}
+
+void VrmAvatar::splitHappy()
+{
+    // Fcl_ALL_Joy is exactly Fcl_BRW_Joy + Fcl_EYE_Joy + Fcl_MTH_Joy.
+    const QLatin1String whole("Fcl_ALL_Joy");
+    std::vector<ExpressionBind> face, eyes;
+    for (const ExpressionBind &b : m_expressions[Happy].binds) {
+        const QStringList names = morphNames(b.mesh);
+        const QString name = names.value(b.morph);
+        if (!name.endsWith(whole, Qt::CaseInsensitive)) {
+            face.push_back(b);
+            continue;
+        }
+        const QString prefix = name.chopped(whole.size());
+        auto part = [&](QLatin1String suffix) { return static_cast<int>(names.indexOf(prefix + suffix, 0, Qt::CaseInsensitive)); };
+        const int brows = part(QLatin1String("Fcl_BRW_Joy"));
+        const int lids = part(QLatin1String("Fcl_EYE_Joy"));
+        const int mouth = part(QLatin1String("Fcl_MTH_Joy"));
+        const auto &primitives = m_model.meshes[static_cast<size_t>(b.mesh)].primitives;
+        const bool usable = brows >= 0 && lids >= 0 && mouth >= 0 && std::ranges::any_of(primitives, [&](const auto &p) {
+            return std::max({brows, lids, mouth}) < static_cast<int>(p.targets.size());
+        });
+        if (!usable) { // parts removed on export: the happy face stays as it is
+            face.push_back(b);
+            continue;
+        }
+        face.push_back({b.mesh, brows, b.weight});
+        face.push_back({b.mesh, mouth, b.weight});
+        eyes.push_back({b.mesh, lids, b.weight});
+    }
+    m_expressions[Happy].binds = std::move(face);
+    m_expressions[HappyEyes].binds = std::move(eyes);
 }
 
 QString VrmAvatar::browDescription() const
@@ -640,8 +682,14 @@ void VrmAvatar::update(const HumanoidRig &rig, const Expressions &e, float dt)
         delta = QVector3D(-delta.x(), delta.y(), -delta.z());
     m_pose.translation[static_cast<size_t>(hips)] = m_rest.translation[static_cast<size_t>(hips)] + m_hipsParentRestInverse.mapVector(delta);
     std::array<float, SlotCount> values{};
-    values[BlinkLeft] = e.blinkLeft;
-    values[BlinkRight] = e.blinkRight;
+    // Eyes closed while happy become VRoid's smiling closed eyes; the two shapes share the closing, so the
+    // lids never close twice over.
+    if (happyKeepsEyesOpen())
+        values[HappyEyes] = e.happy * std::min(e.blinkLeft, e.blinkRight);
+    values[BlinkLeft] = e.blinkLeft - values[HappyEyes];
+    values[BlinkRight] = e.blinkRight - values[HappyEyes];
+    if (m_combinedBlink) // both sides hold the same shape and would add up
+        values[BlinkLeft] = 0.5f * (values[BlinkLeft] + std::exchange(values[BlinkRight], 0.0f));
     values[Aa] = e.aa;
     values[Ih] = e.ih;
     values[Ou] = e.ou;

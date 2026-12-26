@@ -2,7 +2,86 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="ja" sourcelanguage="en">
     <context>
+        <name>AppearanceDialog</name>
+        <message>
+            <source>Appearance</source>
+            <translation>外観</translation>
+        </message>
+        <message>
+            <source>Use Windows setting</source>
+            <translation>Windows の設定に従う</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>ライト</translation>
+        </message>
+        <message>
+            <source>Dark</source>
+            <translation>ダーク</translation>
+        </message>
+        <message>
+            <source>High contrast</source>
+            <translation>ハイコントラスト</translation>
+        </message>
+        <message>
+            <source>A Windows contrast theme is on, so the app uses its colours.</source>
+            <translation>Windows のコントラスト テーマがオンのため、その配色を使用しています。</translation>
+        </message>
+        <message>
+            <source>Windows font (%1)</source>
+            <translation>Windows のフォント (%1)</translation>
+        </message>
+        <message>
+            <source>%1%</source>
+            <translation>%1%</translation>
+        </message>
+        <message>
+            <source>Theme</source>
+            <translation>テーマ</translation>
+        </message>
+        <message>
+            <source>Black and white with strong outlines. Works with light and dark.</source>
+            <translation>白と黒に、はっきりした輪郭線。ライトとダークのどちらでも使えます。</translation>
+        </message>
+        <message>
+            <source>Font</source>
+            <translation>フォント</translation>
+        </message>
+        <message>
+            <source>The first fonts in the list are the easiest to read.</source>
+            <translation>一覧の上のほうにあるフォントが読みやすいフォントです。</translation>
+        </message>
+        <message>
+            <source>Text size</source>
+            <translation>文字の大きさ</translation>
+        </message>
+        <message>
+            <source>In the main window, Ctrl+Plus and Ctrl+Minus change it too, and Ctrl+0 goes back to the Windows setting.</source>
+            <translation>メイン ウィンドウでは Ctrl+プラスと Ctrl+マイナスでも変更でき、Ctrl+0 で Windows の設定に戻ります。</translation>
+        </message>
+        <message>
+            <source>Reset</source>
+            <translation>リセット</translation>
+        </message>
+        <message>
+            <source>Go back to the Windows theme, font and text size.</source>
+            <translation>Windows のテーマ、フォント、文字の大きさに戻します。</translation>
+        </message>
+        <message>
+            <source>Use Windows setting (%1%)</source>
+            <translation>Windows の設定を使う (%1%)</translation>
+        </message>
+    </context>
+    <context>
         <name>AvatarView</name>
+        <message>
+            <source>Avatar</source>
+            <translation>アバター</translation>
+        </message>
+        <message>
+            <source>Arrow keys turn the view, plus and minus zoom, Page Up and Page Down move it, Home resets it.</source>
+            <translation>矢印キーで視点を回転、プラスとマイナスでズーム、Page Up と Page Down で上下に移動、Home でリセットします。</translation>
+        </message>
         <message>
             <source>Could not start the avatar renderer: %1</source>
             <translation>アバターのレンダラーを起動できませんでした: %1</translation>
@@ -13,6 +92,10 @@
         <message>
             <source>VMagic All Body avatar</source>
             <translation>VMagic All Body avatar</translation>
+        </message>
+        <message>
+            <source>Arrow keys turn the view, plus and minus zoom, Home resets it. Ctrl with the arrow keys moves the window, Ctrl with plus or minus resizes it. The menu key opens the options, Escape goes back to the main window.</source>
+            <translation>矢印キーで視点を回転、プラスとマイナスでズーム、Home でリセットします。Ctrl+矢印キーでウィンドウを移動、Ctrl+プラスまたはマイナスでサイズを変更します。メニュー キーでオプションを開き、Esc でメイン ウィンドウに戻ります。</translation>
         </message>
         <message>
             <source>cannot create an OpenGL 3.3 context</source>
@@ -66,12 +149,36 @@
     <context>
         <name>CameraPreview</name>
         <message>
+            <source>Camera preview</source>
+            <translation>カメラのプレビュー</translation>
+        </message>
+        <message>
             <source>No camera</source>
             <translation>カメラなし</translation>
         </message>
     </context>
     <context>
         <name>MainWindow</name>
+        <message>
+            <source>About</source>
+            <translation>このアプリについて</translation>
+        </message>
+        <message>
+            <source>Version %1</source>
+            <translation>バージョン %1</translation>
+        </message>
+        <message>
+            <source>Licenses</source>
+            <translation>ライセンス</translation>
+        </message>
+        <message>
+            <source>Open log folder</source>
+            <translation>ログフォルダーを開く</translation>
+        </message>
+        <message>
+            <source>If something goes wrong, the log and crash reports here help to find out why. They stay on this PC.</source>
+            <translation>問題が起きたとき、このフォルダーのログとクラッシュレポートが原因の調査に役立ちます。この PC の外には送信されません。</translation>
+        </message>
         <message>
             <source>Torso</source>
             <translation>胴体</translation>
@@ -301,12 +408,28 @@ OBS: 「VMagic All Body avatar」の「ウィンドウキャプチャ」を追�
             <translation>アバターだけを枠なしの透明ウィンドウでデスクトップに表示します。</translation>
         </message>
         <message>
+            <source>Appearance</source>
+            <translation>外観</translation>
+        </message>
+        <message>
+            <source>Light or dark, high contrast, font and text size. (Ctrl+,)</source>
+            <translation>ライトまたはダーク、ハイコントラスト、フォント、文字の大きさ。(Ctrl+,)</translation>
+        </message>
+        <message>
+            <source>Text size: %1%</source>
+            <translation>文字の大きさ: %1%</translation>
+        </message>
+        <message>
             <source>Error</source>
             <translation>エラー</translation>
         </message>
         <message>
             <source>Loading models…</source>
             <translation>モデルを読み込み中…</translation>
+        </message>
+        <message>
+            <source>Settings</source>
+            <translation>設定</translation>
         </message>
         <message>
             <source>Avatar</source>
@@ -335,18 +458,6 @@ OBS: 「VMagic All Body avatar」の「ウィンドウキャプチャ」を追�
         <message>
             <source>Use Windows setting</source>
             <translation>Windows の設定に従う</translation>
-        </message>
-        <message>
-            <source>Light</source>
-            <translation>ライト</translation>
-        </message>
-        <message>
-            <source>Dark</source>
-            <translation>ダーク</translation>
-        </message>
-        <message>
-            <source>App theme</source>
-            <translation>アプリのテーマ</translation>
         </message>
         <message>
             <source>Language</source>
@@ -391,6 +502,14 @@ OBS: 「VMagic All Body avatar」の「ウィンドウキャプチャ」を追�
         <message>
             <source>The avatar's eyes look where yours do. Where your eyes rest while you look at the screen is learned in the first second of tracking (and again on Calibrate). Off: the idle animation moves the eyes.</source>
             <translation>アバターの目があなたと同じ方向を見ます。画面を見ているときの目の位置は、トラッキング開始から最初の 1 秒で学習します（キャリブレーション時にも再学習）。オフ: アイドルアニメーションが目を動かします。</translation>
+        </message>
+        <message>
+            <source>I wear glasses</source>
+            <translation>メガネをかけている</translation>
+        </message>
+        <message>
+            <source>Turn this on if you wear glasses: reflections and frames can hide your eyes from the camera. Blinks then need less eyelid movement and the gaze is steadier. Winks have to be clearer. After changing it, look at the screen for a second.</source>
+            <translation>メガネをかけている場合はオンにしてください。反射やフレームで目がカメラから隠れることがあります。オンにすると、小さなまぶたの動きでもまばたきと判定され、視線が安定します。ウインクははっきり行う必要があります。変更後は、1秒間画面を見てください。</translation>
         </message>
         <message>
             <source>How easily a smile or a sad face shows on the avatar.</source>
@@ -593,6 +712,10 @@ OBS: 「VMagic All Body avatar」の「ウィンドウキャプチャ」を追�
             <translation>オフ</translation>
         </message>
         <message>
+            <source>Microphone sensitivity</source>
+            <translation>マイクの感度</translation>
+        </message>
+        <message>
             <source>Higher picks up quieter speech; lower ignores more background noise.</source>
             <translation>高くすると小さな声も拾い、低くすると背景の雑音をより無視します。</translation>
         </message>
@@ -683,6 +806,14 @@ OBS: 「VMagic All Body avatar」の「ウィンドウキャプチャ」を追�
         <message>
             <source>No face tracked: re-centred the avatar but kept the previous head calibration.</source>
             <translation>顔がトラッキングされていません: アバターを中央に戻しましたが、頭のキャリブレーションは前のままです。</translation>
+        </message>
+        <message>
+            <source>Camera started.</source>
+            <translation>カメラを開始しました。</translation>
+        </message>
+        <message>
+            <source>Camera stopped.</source>
+            <translation>カメラを停止しました。</translation>
         </message>
         <message>
             <source>Stop camera</source>
@@ -788,6 +919,14 @@ pose %3 ms · hands %4 ms · face %5 ms</source>
     </context>
     <context>
         <name>SkeletonView</name>
+        <message>
+            <source>Tracking skeleton</source>
+            <translation>トラッキングのスケルトン</translation>
+        </message>
+        <message>
+            <source>Arrow keys turn the view, plus and minus zoom, Home resets it.</source>
+            <translation>矢印キーで視点を回転、プラスとマイナスでズーム、Home でリセットします。</translation>
+        </message>
         <message>
             <source>Drag to orbit, scroll to zoom. Green = face direction.</source>
             <translation>ドラッグで回転、ホイールでズーム。緑 = 顔の向き。</translation>
@@ -923,6 +1062,17 @@ pose %3 ms · hands %4 ms · face %5 ms</source>
         <message>
             <source>the VRM has no hips bone</source>
             <translation>この VRM には腰（Hips）のボーンがありません</translation>
+        </message>
+    </context>
+    <context>
+        <name>main</name>
+        <message>
+            <source>VMagic All Body</source>
+            <translation>VMagic All Body</translation>
+        </message>
+        <message>
+            <source>VMagic All Body is already running but does not respond. Close it in Task Manager, then try again.</source>
+            <translation>VMagic All Body はすでに起動していますが、応答していません。タスクマネージャーで終了してから、もう一度お試しください。</translation>
         </message>
     </context>
 </TS>

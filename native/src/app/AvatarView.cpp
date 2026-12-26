@@ -1,8 +1,10 @@
 #include "app/AvatarView.h"
 
+#include "app/Accessibility.h"
 #include "avatar/AvatarRenderer.h"
 #include "avatar/VrmAvatar.h"
 
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
@@ -20,13 +22,55 @@ constexpr float kMinZoom = 0.15f;
 constexpr float kMaxZoom = 4.0f;
 constexpr float kMaxPitch = 80.0f;
 constexpr int kWheelStep = 120;
+constexpr float kKeyTurnDeg = 10.0f;
+constexpr float kKeyPan = 0.05f; // fraction of the avatar height
+constexpr float kDefaultAvatarHeight = 1.6f;
 
 } // namespace
+
+bool moveCameraByKey(CameraControl &camera, int key, float avatarHeight)
+{
+    switch (key) {
+    case Qt::Key_Left:
+        camera.yawDeg -= kKeyTurnDeg;
+        return true;
+    case Qt::Key_Right:
+        camera.yawDeg += kKeyTurnDeg;
+        return true;
+    case Qt::Key_Up:
+        camera.pitchDeg = std::max(camera.pitchDeg - kKeyTurnDeg, -kMaxPitch);
+        return true;
+    case Qt::Key_Down:
+        camera.pitchDeg = std::min(camera.pitchDeg + kKeyTurnDeg, kMaxPitch);
+        return true;
+    case Qt::Key_Plus:
+    case Qt::Key_Equal: // plus without Shift on many keyboards
+        camera.zoom = std::max(camera.zoom * kZoomPerWheelStep, kMinZoom);
+        return true;
+    case Qt::Key_Minus:
+        camera.zoom = std::min(camera.zoom / kZoomPerWheelStep, kMaxZoom);
+        return true;
+    case Qt::Key_PageUp:
+        camera.panY += kKeyPan * avatarHeight * camera.zoom;
+        return true;
+    case Qt::Key_PageDown:
+        camera.panY -= kKeyPan * avatarHeight * camera.zoom;
+        return true;
+    case Qt::Key_Home:
+        camera = CameraControl{};
+        return true;
+    default:
+        return false;
+    }
+}
 
 AvatarView::AvatarView(QWidget *parent)
     : QOpenGLWidget(parent)
 {
-    setMinimumSize(320, 320);
+    setMinimumSize(320, 160);
+    setFocusPolicy(Qt::TabFocus);
+    Accessibility::setPicture(this, tr("Avatar"),
+                              tr("Arrow keys turn the view, plus and minus zoom, Page Up and Page Down move it, Home resets it."));
 }
 
 AvatarView::~AvatarView()
@@ -142,7 +186,7 @@ void AvatarView::mouseMoveEvent(QMouseEvent *event)
         m_camera.yawDeg += static_cast<float>(delta.x()) * kOrbitDegreesPerPixel;
         m_camera.pitchDeg = std::clamp(m_camera.pitchDeg + static_cast<float>(delta.y()) * kOrbitDegreesPerPixel, -kMaxPitch, kMaxPitch);
     } else if (event->buttons() & Qt::RightButton) {
-        const float h = m_avatar ? m_avatar->height() : 1.6f;
+        const float h = m_avatar ? m_avatar->height() : kDefaultAvatarHeight;
         m_camera.panY += static_cast<float>(delta.y()) * kPanPerPixel * h * m_camera.zoom;
     } else {
         return;
@@ -154,6 +198,16 @@ void AvatarView::wheelEvent(QWheelEvent *event)
 {
     const float steps = static_cast<float>(event->angleDelta().y()) / kWheelStep;
     m_camera.zoom = std::clamp(m_camera.zoom * std::pow(kZoomPerWheelStep, steps), kMinZoom, kMaxZoom);
+    update();
+}
+
+void AvatarView::keyPressEvent(QKeyEvent *event)
+{
+    if (event->modifiers() & Qt::ControlModifier
+        || !moveCameraByKey(m_camera, event->key(), m_avatar ? m_avatar->height() : kDefaultAvatarHeight)) {
+        QOpenGLWidget::keyPressEvent(event);
+        return;
+    }
     update();
 }
 

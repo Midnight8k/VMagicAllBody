@@ -26,8 +26,11 @@ public:
 
     // Starts capturing from `device` (stopping any previous one). Returns false and sets `error` on failure.
     bool start(const QAudioDevice &device, QString *error);
+    // Reads audio in `format` from `stream` instead of a microphone (the unit tests use this, so that they
+    // never listen to the real one). `stream` must be open and outlive the capture.
+    void startFrom(QIODevice *stream, const QAudioFormat &format);
     void stop();
-    bool isRunning() const { return m_source != nullptr; }
+    bool isRunning() const { return m_io != nullptr; }
     QAudioDevice device() const { return m_device; }
 
     void setSensitivity(float amount) { m_analyzer.setSensitivity(amount); }
@@ -43,7 +46,7 @@ private:
     void readAvailable();
 
     std::unique_ptr<QAudioSource> m_source;
-    QIODevice *m_io = nullptr; // owned by m_source
+    QIODevice *m_io = nullptr; // where the audio comes from; m_source owns it, except after startFrom()
     QAudioDevice m_device;
     QAudioFormat m_format;
     VoiceAnalyzer m_analyzer;

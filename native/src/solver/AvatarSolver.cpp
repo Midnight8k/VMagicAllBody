@@ -33,6 +33,10 @@ constexpr float kPostureBlendPerSecond = 2.5f; // standing <-> seated transition
 // Seated shoulders (collarbones): a shoulder rising this many metres over this lever raises the collarbone.
 constexpr float kShoulderLeverMetres = 0.15f;
 constexpr float kShoulderDeadZoneMetres = 0.02f; // smaller shoulder moves (noise, nodding) are ignored
+// Loose clothing makes the tracked shoulders wander by a centimetre or two while the person sits still. So
+// the shoulder height is filtered hard, and the shown height holds still until the filtered one has moved
+// clearly away from it; then it follows until it has caught up, and holds again.
+constexpr float kShoulderCutoffScale = 0.5f;
 constexpr float kMaxShoulderRaiseDegrees = 30.0f;
 constexpr float kMaxShoulderDropDegrees = 10.0f;
 // Seated lean. Leaning toward the camera makes the face look bigger. The distance to the camera follows
@@ -47,6 +51,7 @@ constexpr float kMaxLeanForwardDegrees = 30.0f;
 constexpr float kMaxLeanBackDegrees = 15.0f;
 constexpr float kLeanSpineShare = 0.5f; // the rest goes into the chest
 constexpr float kLeanCutoffScale = 0.5f; // filtered harder than the head: a steady, unhurried lean
+constexpr float kLeanBeta = 2.0f;        // per m/s: opens up for a real lean, hardly for landmark noise
 constexpr float kLeanReturnPerSecond = 1.5f; // without a face, the lean eases back to upright
 
 // Limb twist: the bend plane only fixes the upper bone's twist once the joint is clearly bent
@@ -62,14 +67,23 @@ constexpr float kMinCutoffResponsive = 5.0f;
 constexpr float kMinCutoffSmooth = 0.6f;
 constexpr float kBetaResponsive = 6.0f;
 constexpr float kBetaSmooth = 2.0f;
+// Body landmarks are the noisiest, so even the responsive end filters them clearly; the same speed term over
+// the whole slider keeps a moving arm from trailing behind.
+constexpr float kPoseCutoffResponsive = 2.5f;
+constexpr float kPoseCutoffSmooth = 0.6f;
+constexpr float kPoseBeta = 4.0f;
+constexpr float kHeadCutoffScale = 0.6f; // steady while the head is still...
+constexpr float kHeadBetaScale = 1.5f;   // ...and quick as soon as it turns
 constexpr float kHandBetaScale = 2.0f; // finger landmarks move fast relative to their size
-constexpr float kSlowSignalBetaScale = 0.3f; // head rotation and root translation
-constexpr float kFollowResponsive = 40.0f;
-constexpr float kFollowSmooth = 20.0f;
+constexpr float kSlowSignalBetaScale = 0.3f; // root translation
+// Rate (1/s) of each of the two easing stages between solved and shown pose, see tick().
+constexpr float kFollowResponsive = 60.0f;
+constexpr float kFollowSmooth = 30.0f;
 constexpr float kExpressionFollow = 25.0f;
 // Idle layer: eyes roll down while closed (VMagicMirror EyeDownMotionController; degrees of gaze, which
 // the model's look-at range map scales) and breathing amplitudes (degrees at full inhale).
 constexpr float kEyeDownWhenClosedDegrees = 20.0f;
+constexpr float kEyeDownStart = 0.5f; // eyes closed less than this keep looking where they look
 constexpr float kBreathSpineDegrees = 0.5f;
 constexpr float kBreathChestDegrees = 1.0f;
 // Quiet breathing hardly moves the shoulders (it happens in the chest and belly): a fraction of a degree
@@ -95,13 +109,17 @@ constexpr float kHandSpikeMetres = 0.015f;
 // When the hand model misses a hand for up to this long, the wrist and fingers keep their last
 // hand-model pose instead of switching to the rough pose-based estimate and restarting the filter.
 constexpr double kHandHoldSeconds = 0.3;
+// The same for a pose or face missed for a few frames: carrying on from the last filtered values, instead of
+// starting again from a raw one, avoids a jump when it returns.
+constexpr double kPoseHoldSeconds = 0.3;
+constexpr double kFaceHoldSeconds = 0.3;
+constexpr float kHipsBlendPerSecond = 3.0f; // torso follows / stops following the hips as they come and go
 constexpr float kGateOffWeight = 0.01f;
 
-// Face-mesh expression ratios (eye opening / eye width, mouth opening / mouth width,
-// mouth width / face width) and the ranges mapped onto VRM expression weights.
-constexpr float kEyeClosedRatio = 0.10f;
-constexpr float kEyeOpenRatio = 0.22f;
+// Face-mesh expression ratios (mouth opening / mouth width, mouth width / face width) and the ranges
+// mapped onto VRM expression weights. Blinks and gaze: see EyeTracker.
 constexpr float kBlinkLinkThreshold = 0.3f;
+constexpr float kBlinkLinkThresholdGlasses = 0.7f;
 constexpr float kMouthOpenMin = 0.08f;
 constexpr float kMouthOpenMax = 0.5f;
 constexpr float kOhOpenMin = 0.15f;
@@ -147,6 +165,12 @@ constexpr float kHappyFull = 0.7f;
 constexpr float kSadInnerBrowShare = 0.4f;
 constexpr float kSadStart = 0.15f;
 constexpr float kSadFull = 0.45f;
+// Speech pulls the corners of the mouth about: while the voice is heard, a smile or a sad mouth has to be
+// this much clearer.
+constexpr float kTalkingHappyMargin = 0.15f;
+constexpr float kTalkingSadMargin = 0.1f;
+constexpr float kTalkingInPerSecond = 8.0f;
+constexpr float kTalkingOutPerSecond = 1.5f; // bridges the pauses between words
 constexpr float kMinExpressionStrength = 0.5f;
 constexpr float kMaxExpressionStrength = 2.0f;
 // Mouth: open = jaw open; O = rounded (funnel) and open; U = pursed lips (pucker), mostly closed;
@@ -165,22 +189,6 @@ constexpr float kStretchStart = 0.2f;
 constexpr float kStretchFull = 0.55f;
 constexpr float kEeJawStart = 0.03f;
 constexpr float kEeJawFull = 0.2f;
-// Eye gaze. Each iris's position between its eye corners, along the eye line and the face's up
-// direction, in eye widths, both eyes averaged. Turning an eye by an angle moves the iris by
-// radius * sin(angle); an eye is about 29 mm corner to corner and 12 mm in radius.
-constexpr std::array<int, 2> kIrisCentre = {468, 473};   // subject's right eye, left eye
-constexpr std::array<int, 2> kEyeOuterCorner = {33, 263};
-constexpr std::array<int, 2> kEyeInnerCorner = {133, 362};
-constexpr float kEyeWidthOverRadius = 2.4f;
-constexpr float kMaxGazeYawDegrees = 30.0f;
-constexpr float kMaxGazePitchDegrees = 20.0f;
-constexpr float kGazeCutoffScale = 0.5f; // filtered harder than the head: iris points are small
-// Fixations: the shown gaze stays put while the measured gaze stays within this of it, settling onto it
-// slowly (small changes, mostly landmark noise, become a slow drift instead of a jitter). A larger change
-// is an eye movement: the shown gaze then follows the measured one closely for a moment, until it lands.
-constexpr float kGazeFixationDegrees = 3.0f;
-constexpr float kGazeSettlePerSecond = 2.0f;
-constexpr float kGazeMoveSeconds = 0.4f;
 constexpr float kGazeFollow = 30.0f;         // eye movements are quick (1/s)
 constexpr float kGazeBlendPerSecond = 4.0f;  // tracked <-> idle eye motion
 
@@ -337,11 +345,11 @@ AvatarSolver::AvatarSolver(HumanoidRig &rig)
     m_restHipsBasisInv = basisQuat(pos(Bone::LeftUpperLeg) - pos(Bone::RightUpperLeg), kUp).inverted();
     m_restChestBasisInv = basisQuat(pos(Bone::LeftUpperArm) - pos(Bone::RightUpperArm), kUp).inverted();
     m_restHips = m_rig.hipsPosition();
-    m_hipsTarget = m_hipsCurrent = m_restHips;
+    m_hipsTarget = m_hipsEased = m_hipsCurrent = m_restHips;
     m_restFootMin = std::min({pos(Bone::LeftFoot).y(), pos(Bone::RightFoot).y(), pos(Bone::LeftToes).y(), pos(Bone::RightToes).y()});
 
     for (auto &b : m_bones)
-        b.target = b.current = b.fallback;
+        b.target = b.eased = b.current = b.fallback;
     for (int i = 0; i < kBoneCount; ++i)
         m_rig.setLocalRotation(static_cast<Bone>(i), m_bones[static_cast<size_t>(i)].current);
     setSmoothing(0.5f);
@@ -352,19 +360,19 @@ void AvatarSolver::setSmoothing(float amount)
     amount = std::clamp(amount, 0.0f, 1.0f);
     const float minCutoff = kMinCutoffResponsive * std::pow(kMinCutoffSmooth / kMinCutoffResponsive, amount);
     const float beta = lerp(kBetaResponsive, kBetaSmooth, amount);
+    m_poseFilter.setParams(kPoseCutoffResponsive * std::pow(kPoseCutoffSmooth / kPoseCutoffResponsive, amount), kPoseBeta);
     for (auto &f : m_handFilters)
         f.setParams(minCutoff, beta * kHandBetaScale);
     for (auto &f : m_headFilter)
-        f.setParams(minCutoff, beta * kSlowSignalBetaScale);
+        f.setParams(minCutoff * kHeadCutoffScale, beta * kHeadBetaScale);
     for (auto &f : m_rootFilter)
         f.setParams(minCutoff, beta * kSlowSignalBetaScale);
-    for (auto &f : m_shoulderFilter)
-        f.setParams(minCutoff, beta * kSlowSignalBetaScale);
-    m_leanFilter.setParams(minCutoff * kLeanCutoffScale, beta * kSlowSignalBetaScale);
+    for (auto &f : m_shoulderFilter) // no speed term: landmark noise would open the filter up
+        f.setParams(minCutoff * kShoulderCutoffScale, 0.0f);
+    m_leanFilter.setParams(minCutoff * kLeanCutoffScale, kLeanBeta);
     for (auto &f : m_browFilter)
         f.setParams(minCutoff * kBrowCutoffScale, kBrowBeta);
-    for (auto &f : m_gazeFilter)
-        f.setParams(minCutoff * kGazeCutoffScale, 0.0f);
+    m_eyes.setSmoothing(minCutoff);
     for (int i = 0; i < kFaceBlendshapeCount; ++i) {
         const bool mouth = i == FaceBlend::JawOpen || i == FaceBlend::MouthFunnel || i == FaceBlend::MouthPucker
                            || i == FaceBlend::MouthStretchLeft || i == FaceBlend::MouthStretchRight;
@@ -377,9 +385,7 @@ bool AvatarSolver::calibrate()
 {
     resetRootReference();
     // Re-measure the seated shoulders' resting height from the next second of tracking.
-    m_shoulderRef.reset();
-    m_shoulderRefSum = {0.0f, 0.0f};
-    m_shoulderRefFrames = 0;
+    resetShoulders();
     // ...and the seated resting distance from the camera (lean).
     m_leanRef.reset();
     m_leanRefSum = 0.0f;
@@ -389,11 +395,8 @@ bool AvatarSolver::calibrate()
     m_browRefSum = {0.0f, 0.0f};
     m_browRefFrames = 0;
     m_browLevel = {0.0f, 0.0f};
-    // ...and where the eyes rest while looking at the screen.
-    m_gazeRef.reset();
-    m_gazeRefSum = QVector2D();
-    m_gazeRefFrames = 0;
-    m_gazeHeld.reset();
+    // ...and the eyes: how far they open and where they rest while looking at the screen.
+    m_eyes.recalibrate();
     // ...and the relaxed face's expression scores.
     m_blendRef.reset();
     m_blendRefSum.fill(0.0f);
@@ -482,12 +485,13 @@ void AvatarSolver::solve(const TrackingFrame *frame, float dt, const SolverOptio
     std::array<float, PoseIndex::Count> vis{};
     const bool hasPose = frame && frame->pose;
     if (hasPose) {
+        m_poseSeen = m_time;
         for (int i = 0; i < PoseIndex::Count; ++i) {
             const int src = options.mirror ? mirroredPoseIndex(i) : i;
             m[static_cast<size_t>(i)] = toCanonical(m_poseFilter.filter(src, frame->pose->world[static_cast<size_t>(src)], m_time), options.mirror);
             vis[static_cast<size_t>(i)] = frame->pose->image[static_cast<size_t>(src)].visibility;
         }
-    } else {
+    } else if (m_time - m_poseSeen > kPoseHoldSeconds) {
         m_poseFilter.reset();
     }
     const QVector3D *M = hasPose ? m.data() : nullptr;
@@ -497,15 +501,17 @@ void AvatarSolver::solve(const TrackingFrame *frame, float dt, const SolverOptio
     const float seatedStep = kPostureBlendPerSecond * dt;
     m_seated += std::clamp(seatedTarget - m_seated, -seatedStep, seatedStep);
 
+    const float torsoNeed = visibilityNeeded(GatePart::Torso, kVisibilityOk);
+    const bool torsoOk = V && V[PoseIndex::LeftShoulder] > torsoNeed && V[PoseIndex::RightShoulder] > torsoNeed;
+    updateHipsSeen(V, options, dt);
     solveTorso(M, V, options, dt);
     solveLean(frame, options, dt);
-    solveShoulders(M, V, options); // before the arms, which hang from the collarbones
+    solveShoulders(M, V, options, dt); // before the arms, which hang from the collarbones
     solveArms(frame, M, V, options, dt);
     solveHands(frame, M, V, options, dt);
     solveLegs(M, V, options, dt);
     solveHead(frame, options, dt);
-    const bool torsoOk = V && V[PoseIndex::LeftShoulder] > kVisibilityOk && V[PoseIndex::RightShoulder] > kVisibilityOk;
-    solveRoot(frame, M, V, torsoOk, options);
+    solveRoot(frame, M, torsoOk, options);
 
     for (int i = 0; i < kBoneCount; ++i) {
         auto &st = m_bones[static_cast<size_t>(i)];
@@ -513,6 +519,21 @@ void AvatarSolver::solve(const TrackingFrame *frame, float dt, const SolverOptio
         m_rig.setLocalRotation(static_cast<Bone>(i), st.current);
     }
     m_rig.setHipsPosition(m_hipsCurrent);
+}
+
+void AvatarSolver::updateHipsSeen(const float *vis, const SolverOptions &options, float dt)
+{
+    // Hips at the bottom edge of the image hover around the threshold: hysteresis keeps the torso and the
+    // root from switching between "follows the hips" and "upright" every few frames, and the change itself
+    // is eased.
+    if (options.bodyMode != BodyMode::FullBody) {
+        m_hipsSeen = false;
+    } else if (vis) {
+        const float need = m_hipsSeen ? kVisibilityOk * kStayTrackedFraction : kVisibilityOk;
+        m_hipsSeen = vis[PoseIndex::LeftHip] > need && vis[PoseIndex::RightHip] > need;
+    }
+    const float step = kHipsBlendPerSecond * dt;
+    m_hipsWeight += std::clamp((m_hipsSeen ? 1.0f : 0.0f) - m_hipsWeight, -step, step);
 }
 
 void AvatarSolver::solveTorso(const QVector3D *m, const float *vis, const SolverOptions &options, float dt)
@@ -528,14 +549,12 @@ void AvatarSolver::solveTorso(const QVector3D *m, const float *vis, const Solver
             set(b, std::nullopt, w);
         return;
     }
-    const bool hipsOk = options.bodyMode == BodyMode::FullBody && vis[PoseIndex::LeftHip] > kVisibilityOk
-                        && vis[PoseIndex::RightHip] > kVisibilityOk;
     const QVector3D shoulders = mid(m[PoseIndex::LeftShoulder], m[PoseIndex::RightShoulder]);
     const QVector3D hips = mid(m[PoseIndex::LeftHip], m[PoseIndex::RightHip]);
-    const QVector3D up = hipsOk ? shoulders - hips : kUp;
+    const QVector3D up = kUp * (1.0f - m_hipsWeight) + (shoulders - hips).normalized() * m_hipsWeight;
     const QQuaternion chest = basisQuat(m[PoseIndex::LeftShoulder] - m[PoseIndex::RightShoulder], up) * m_restChestBasisInv;
-    const QQuaternion hipsRot = hipsOk ? basisQuat(m[PoseIndex::LeftHip] - m[PoseIndex::RightHip], up) * m_restHipsBasisInv
-                                       : QQuaternion();
+    const QQuaternion hipsRot = QQuaternion::slerp(
+        QQuaternion(), basisQuat(m[PoseIndex::LeftHip] - m[PoseIndex::RightHip], up) * m_restHipsBasisInv, m_hipsWeight);
     set(Bone::Hips, fromWorldDelta(Bone::Hips, hipsRot), w);
     set(Bone::Spine, fromWorldDelta(Bone::Spine, QQuaternion::slerp(hipsRot, chest, 0.5f)), w);
     set(Bone::Chest, fromWorldDelta(Bone::Chest, chest), w);
@@ -565,22 +584,23 @@ void AvatarSolver::solveLean(const TrackingFrame *frame, const SolverOptions &op
                     m_leanRef = m_leanRefSum / static_cast<float>(m_leanRefFrames);
             }
             if (m_leanRef) {
-                const float closer = *m_leanRef - distance;
+                // Filtered in metres, before the dead zone: noise on either side of it averages out.
+                const float closer = m_leanFilter.filter(*m_leanRef - distance, m_time);
                 const float lean = std::copysign(std::max(0.0f, std::abs(closer) - kLeanDeadZoneMetres), closer);
                 float deg = std::asin(std::clamp(lean / kLeanLeverMetres, -1.0f, 1.0f)) * 180.0f / std::numbers::pi_v<float>;
                 deg = std::clamp(deg, -kMaxLeanBackDegrees, kMaxLeanForwardDegrees);
-                m_leanDegrees = m_leanFilter.filter(deg, m_time);
+                m_leanDegrees.follow(deg, dt);
                 measured = true;
             }
         }
     }
     if (!measured) // short face dropouts barely move it; a lost face eases the avatar upright
-        m_leanDegrees *= std::exp(-kLeanReturnPerSecond * dt);
+        m_leanDegrees.reset(m_leanDegrees.value() * std::exp(-kLeanReturnPerSecond * dt));
 
     // Lean about the hips: half in the spine, half in the chest (a gentle curve), on top of the pose
     // solveTorso set. Head, collarbones and tracked arms are solved after this in world terms, so they
     // keep where they are tracked; untracked arms are kept still in solveArms.
-    const float deg = m_leanDegrees * m_seated;
+    const float deg = m_leanDegrees.value() * m_seated;
     m_leanQ = QQuaternion::fromAxisAndAngle(kLeft, deg);
     if (std::abs(deg) < 1.0e-4f)
         return;
@@ -591,18 +611,26 @@ void AvatarSolver::solveLean(const TrackingFrame *frame, const SolverOptions &op
     rotateWorld(Bone::Chest, QQuaternion::fromAxisAndAngle(kLeft, deg * (1.0f - kLeanSpineShare)));
 }
 
-void AvatarSolver::solveShoulders(const QVector3D *m, const float *vis, const SolverOptions &options)
+void AvatarSolver::resetShoulders()
+{
+    m_shoulderRef.reset();
+    m_shoulderRefSum = {0.0f, 0.0f};
+    m_shoulderRefFrames = 0;
+    for (auto &f : m_shoulderFilter)
+        f.reset();
+    for (auto &shown : m_shoulderShown)
+        shown.reset();
+}
+
+void AvatarSolver::solveShoulders(const QVector3D *m, const float *vis, const SolverOptions &options, float dt)
 {
     // Seated only: the collarbones follow the person's shoulders while the torso stays still.
     // Each shoulder's height is measured against the ears (the head is the steadiest reference above
     // the desk) and compared with a reference averaged over the first second of seated tracking.
     // Each shoulder has a small dead zone, so landmark noise and nodding (which moves the ears, the
     // reference) leave the collarbones still.
-    if (options.bodyMode != BodyMode::Seated) {
-        m_shoulderRef.reset();
-        m_shoulderRefSum = {0.0f, 0.0f};
-        m_shoulderRefFrames = 0;
-    }
+    if (options.bodyMode != BodyMode::Seated)
+        resetShoulders();
     const float torso = gateWeight(GatePart::Torso);
     const float need = visibilityNeeded(GatePart::Torso, kVisibilityOk);
     const bool ok = vis && options.bodyMode == BodyMode::Seated && vis[PoseIndex::LeftShoulder] > need
@@ -622,15 +650,16 @@ void AvatarSolver::solveShoulders(const QVector3D *m, const float *vis, const So
         }
         if (m_shoulderRef) {
             for (int s = 0; s < 2; ++s) {
-                const float d = height[static_cast<size_t>(s)] - (*m_shoulderRef)[static_cast<size_t>(s)];
+                const auto i = static_cast<size_t>(s);
+                const float moved = m_shoulderFilter[i].filter(height[i] - (*m_shoulderRef)[i], m_time);
+                const float d = m_shoulderShown[i].follow(moved, dt);
                 const float rise = std::copysign(std::max(0.0f, std::abs(d) - kShoulderDeadZoneMetres), d);
                 float deg = std::atan2(rise, kShoulderLeverMetres) * 180.0f / std::numbers::pi_v<float>;
                 deg = std::clamp(deg, -kMaxShoulderDropDegrees, kMaxShoulderRaiseDegrees);
-                deg = m_shoulderFilter[static_cast<size_t>(s)].filter(deg, m_time);
                 // Left collarbone points to +X, right to -X: raising turns them about +Z / -Z. They lean
                 // with the chest.
                 const QQuaternion world = m_leanQ * QQuaternion::fromAxisAndAngle(kForward, s == 0 ? deg : -deg);
-                local[static_cast<size_t>(s)] = fromWorldDelta(s == 0 ? Bone::LeftShoulder : Bone::RightShoulder, world);
+                local[i] = fromWorldDelta(s == 0 ? Bone::LeftShoulder : Bone::RightShoulder, world);
             }
         }
     }
@@ -650,20 +679,27 @@ void AvatarSolver::solveLimb(Bone upper, Bone lower, const QVector3D &root, cons
     set(lower, aim(lower, l), weight);
 }
 
+bool AvatarSolver::armsTracked(const SolverOptions &options)
+{
+    return options.bodyMode == BodyMode::FullBody || (options.seatedHands && options.hands);
+}
+
 void AvatarSolver::solveArms(const TrackingFrame *frame, const QVector3D *m, const float *vis, const SolverOptions &options,
                              float dt)
 {
     const bool seated = options.bodyMode == BodyMode::Seated;
-    const bool armsWanted = !seated || options.seatedHands;
+    const bool armsWanted = armsTracked(options);
     const float minElbowVisibility = seated ? kSeatedLimbVisibility : kVisibilityOk;
     for (int s = 0; s < 2; ++s) {
         const SideBones &sb = kSides[s];
         // Untracked arms hang at the sides when standing and rest on the lap when seated.
         state(sb.upperArm).fallback = QQuaternion::slerp(m_standUpperArm[static_cast<size_t>(s)], m_lapUpperArm[static_cast<size_t>(s)], m_seated);
         state(sb.lowerArm).fallback = QQuaternion::slerp(m_standLowerArm[static_cast<size_t>(s)], m_lapLowerArm[static_cast<size_t>(s)], m_seated);
-        // Resting on the lap, an untracked arm keeps its direction when the upper body leans.
-        const QQuaternion shoulder = parentWorld(sb.upperArm);
-        state(sb.upperArm).fallback = shoulder.inverted() * m_leanQ.inverted() * shoulder * state(sb.upperArm).fallback;
+        // Resting on the lap, an untracked arm keeps its direction when the upper body leans and when the
+        // collarbone moves: seated collarbones are tracked, and a jumpy shoulder (loose clothing) would
+        // otherwise swing the whole arm.
+        const QQuaternion chest = parentWorld(s == 0 ? Bone::LeftShoulder : Bone::RightShoulder);
+        state(sb.upperArm).fallback = parentWorld(sb.upperArm).inverted() * m_leanQ.inverted() * chest * state(sb.upperArm).fallback;
         // Seated: a hand the hand model is tracking is certainly in view, so the pose's (less sure) wrist
         // estimate is good enough to aim the forearm at it.
         const BodySide person = (s == 0) != options.mirror ? BodySide::Left : BodySide::Right;
@@ -689,7 +725,7 @@ void AvatarSolver::solveArms(const TrackingFrame *frame, const QVector3D *m, con
 void AvatarSolver::solveHands(const TrackingFrame *frame, const QVector3D *m, const float *vis, const SolverOptions &options, float dt)
 {
     const bool mirror = options.mirror;
-    const bool handsWanted = options.bodyMode == BodyMode::FullBody || options.seatedHands;
+    const bool handsWanted = armsTracked(options);
     for (int s = 0; s < 2; ++s) {
         const SideBones &sb = kSides[s];
         // Avatar side s is driven by the person's same side, or the opposite one in mirror mode.
@@ -769,10 +805,14 @@ void AvatarSolver::solveHead(const TrackingFrame *frame, const SolverOptions &op
 {
     const bool mirror = options.mirror;
     const bool ok = options.face && frame && frame->face;
-    const float w = gate(GatePart::Head).update(ok, dt);
+    // A face missed for a few frames keeps its last pose, expression and filter state.
+    const bool briefDropout = !ok && options.face && m_time - m_faceSeen < kFaceHoldSeconds;
+    const float w = gate(GatePart::Head).update(ok || briefDropout, dt);
     if (!ok) {
         set(Bone::Neck, std::nullopt, w);
         set(Bone::Head, std::nullopt, w);
+        if (briefDropout)
+            return;
         // Forget the last head pose so calibrate() never uses a stale one and a new face starts fresh.
         m_headQ.reset();
         for (auto &f : m_headFilter)
@@ -782,14 +822,13 @@ void AvatarSolver::solveHead(const TrackingFrame *frame, const SolverOptions &op
         m_browLevel = {0.0f, 0.0f};
         for (auto &f : m_blendFilter)
             f.reset();
-        for (auto &f : m_gazeFilter)
-            f.reset();
-        m_gazeHeld.reset();
+        m_eyes.faceLost();
         m_gazeTracked = false;
         if (w < kGateOffWeight)
             m_exprTarget = {};
         return;
     }
+    m_faceSeen = m_time;
     const auto &pts = frame->face->points;
     auto p = [&](int i) { return toCanonical(pts[static_cast<size_t>(i)], mirror); };
     // Face mesh: 33 = subject's right eye outer corner, 263 = left; 10 = forehead, 152 = chin.
@@ -808,13 +847,15 @@ void AvatarSolver::solveHead(const TrackingFrame *frame, const SolverOptions &op
 
     // Expressions from mesh geometry (ratios are rotation/scale invariant).
     auto dist = [&](int a, int b) { return pts[static_cast<size_t>(a)].distanceToPoint(pts[static_cast<size_t>(b)]); };
-    const float eyeR = dist(159, 145) / std::max(dist(33, 133), kMinRatioDenominator);
-    const float eyeL = dist(386, 374) / std::max(dist(362, 263), kMinRatioDenominator);
-    float blinkSubjectR = 1.0f - remap(eyeR, kEyeClosedRatio, kEyeOpenRatio);
-    float blinkSubjectL = 1.0f - remap(eyeL, kEyeClosedRatio, kEyeOpenRatio);
-    // Nearly equal eyes blink together; clearly different ones (a wink) stay independent.
-    if (std::abs(blinkSubjectL - blinkSubjectR) < kBlinkLinkThreshold)
-        blinkSubjectL = blinkSubjectR = std::max(blinkSubjectL, blinkSubjectR);
+    m_eyes.setGlasses(options.glasses);
+    auto [blinkSubjectR, blinkSubjectL] = m_eyes.closure(pts, dt);
+    // Similar eyes blink together; clearly different ones (a wink) stay independent. Together they shut
+    // when either is shut, while a half-closed reading of only one eye (usually noise) counts for less.
+    // Behind glasses one eye is misread more often, so a wink has to be clearer.
+    if (std::abs(blinkSubjectL - blinkSubjectR) < (options.glasses ? kBlinkLinkThresholdGlasses : kBlinkLinkThreshold)) {
+        const float most = std::max(blinkSubjectL, blinkSubjectR);
+        blinkSubjectL = blinkSubjectR = lerp(0.5f * (blinkSubjectL + blinkSubjectR), most, most * most);
+    }
     const float mouthOpen = dist(13, 14) / std::max(dist(61, 291), kMinRatioDenominator);
     const float mouthWidth = dist(61, 291) / std::max(dist(234, 454), kMinRatioDenominator);
     Expressions e;
@@ -823,29 +864,18 @@ void AvatarSolver::solveHead(const TrackingFrame *frame, const SolverOptions &op
     e.ou = remap(kPuckerWidth - mouthWidth, 0.0f, kPuckerRange);
     e.oh = remap(mouthOpen, kOhOpenMin, kMouthOpenMax) * remap(kOhWidth - mouthWidth, 0.0f, kOhWidthRange);
     e.aa = remap(mouthOpen, kMouthOpenMin, kMouthOpenMax) * (1.0f - kRoundedMouthDampsAa * std::max(e.ou, e.oh));
-    e.happy = remap(mouthWidth, kSmileWidthMin, kSmileWidthMax);
+    e.happy = options.happy ? remap(mouthWidth, kSmileWidthMin, kSmileWidthMax) : 0.0f;
     if (frame->face->blendshapes)
         solveBlendshapes(*frame->face->blendshapes, options, e);
-    // Eye gaze: shown while measured; held through blinks (the closed lids hide the irises).
-    const bool eyesClosed = std::max(blinkSubjectL, blinkSubjectR) > kBrowHoldBlink;
-    if (const auto gaze = options.eyes ? solveGaze(pts, mirror, eyesClosed) : std::nullopt) {
-        if (m_gazeHeld && (*gaze - *m_gazeHeld).length() > kGazeFixationDegrees)
-            m_gazeMoveTime = kGazeMoveSeconds;
-        if (!m_gazeHeld || m_gazeMoveTime > 0.0f)
-            m_gazeHeld = *gaze;
-        else
-            *m_gazeHeld += (*gaze - *m_gazeHeld) * std::min(1.0f, dt * kGazeSettlePerSecond);
-        m_gazeMoveTime -= dt;
-    }
-    m_gazeTracked = options.eyes && m_gazeHeld.has_value();
+    // Eye gaze: held through blinks (the closed lids hide the irises).
+    const auto gaze = options.eyes ? m_eyes.gaze(pts, dt, m_time) : std::nullopt;
+    m_gazeTracked = gaze.has_value();
     if (!options.eyes)
-        m_gazeHeld.reset();
-    if (m_gazeHeld) {
-        e.lookYaw = m_gazeHeld->x();
-        e.lookPitch = m_gazeHeld->y();
+        m_eyes.resetGaze();
+    if (gaze) {
+        e.lookYaw = mirror ? -gaze->x() : gaze->x();
+        e.lookPitch = gaze->y();
     }
-    else if (!options.happy)
-        e.happy = 0.0f;
     if (options.eyebrows) {
         const auto level = solveBrows(pts, std::max(blinkSubjectL, blinkSubjectR) > kBrowHoldBlink, dt);
         // The happy and sad expressions have their own eyebrow shapes; tracked eyebrows give way to them.
@@ -861,40 +891,42 @@ void AvatarSolver::solveHead(const TrackingFrame *frame, const SolverOptions &op
     m_exprTarget = e;
 }
 
-void AvatarSolver::solveRoot(const TrackingFrame *frame, const QVector3D *m, const float *vis, bool torsoOk,
-                             const SolverOptions &options)
+void AvatarSolver::solveRoot(const TrackingFrame *frame, const QVector3D *m, bool torsoOk, const SolverOptions &options)
 {
-    float dx = 0.0f;
-    float dy = 0.0f;
+    if (!options.moveRoot)
+        m_rootSideways = m_rootVertical = 0.0f;
     if (options.moveRoot && frame && frame->pose && torsoOk) {
         const auto &img = frame->pose->image;
         const float W = static_cast<float>(std::max(frame->width, 1));
         const float H = static_cast<float>(std::max(frame->height, 1));
-        // Visibility array is in avatar order; hip visibility is symmetric under mirroring.
         // Seated mode always follows the shoulders: the hips are hidden or guessed.
-        const bool hipsVisible = options.bodyMode == BodyMode::FullBody && vis[PoseIndex::LeftHip] > kVisibilityOk
-                                 && vis[PoseIndex::RightHip] > kVisibilityOk;
-        const int a = hipsVisible ? PoseIndex::LeftHip : PoseIndex::LeftShoulder;
-        const int b = hipsVisible ? PoseIndex::RightHip : PoseIndex::RightShoulder;
+        const int a = m_hipsSeen ? PoseIndex::LeftHip : PoseIndex::LeftShoulder;
+        const int b = m_hipsSeen ? PoseIndex::RightHip : PoseIndex::RightShoulder;
         const float cx = (img[static_cast<size_t>(a)].x + img[static_cast<size_t>(b)].x) * 0.5f * W;
         const float cy = (img[static_cast<size_t>(a)].y + img[static_cast<size_t>(b)].y) * 0.5f * H;
         const auto &ls = img[PoseIndex::LeftShoulder];
         const auto &rs = img[PoseIndex::RightShoulder];
         const float shoulderPx = std::hypot((ls.x - rs.x) * W, (ls.y - rs.y) * H);
         const float metresPerPx = m[PoseIndex::LeftShoulder].distanceToPoint(m[PoseIndex::RightShoulder]) / std::max(shoulderPx, 1.0f);
-        if (!m_rootRef || m_rootRef->anchor != a) {
+        const float side = options.mirror ? -1.0f : 1.0f;
+        if (!m_rootRef) {
             m_rootRef = RootRef{cx, cy, a};
             for (auto &f : m_rootFilter)
                 f.reset();
+        } else if (m_rootRef->anchor != a && metresPerPx > 0.0f) {
+            // Hips came into view or left it: measure from the other anchor, but stay where the avatar is.
+            m_rootRef = RootRef{cx - side * m_rootSideways / metresPerPx, cy + m_rootVertical / metresPerPx, a};
         }
-        dx = std::clamp((cx - m_rootRef->cx) * metresPerPx * (options.mirror ? -1.0f : 1.0f), -kMaxRootSideways, kMaxRootSideways);
-        dy = std::clamp(-(cy - m_rootRef->cy) * metresPerPx, -kMaxRootVertical, kMaxRootVertical);
-        dx = m_rootFilter[0].filter(dx, m_time);
-        dy = m_rootFilter[1].filter(dy, m_time);
+        const float dx = std::clamp((cx - m_rootRef->cx) * metresPerPx * side, -kMaxRootSideways, kMaxRootSideways);
+        const float dy = std::clamp(-(cy - m_rootRef->cy) * metresPerPx, -kMaxRootVertical, kMaxRootVertical);
+        m_rootSideways = m_rootFilter[0].filter(dx, m_time);
+        m_rootVertical = m_rootFilter[1].filter(dy, m_time);
     }
-    // Seated: the avatar sits still on its chair instead of swaying with the shoulders.
-    dx *= 1.0f - m_seated;
-    dy *= 1.0f - m_seated;
+    // Lost: stays for a moment, then eases back to the centre with the torso. Seated: the avatar sits still
+    // on its chair instead of swaying with the shoulders.
+    const float shown = gateWeight(GatePart::Torso) * (1.0f - m_seated);
+    const float dx = m_rootSideways * shown;
+    const float dy = m_rootVertical * shown;
     QVector3D target = m_restHips + kLeft * dx;
     if (options.ground) {
         // Feet stay planted: the hips' height comes only from the solved legs (crouching lowers the
@@ -907,38 +939,6 @@ void AvatarSolver::solveRoot(const TrackingFrame *frame, const QVector3D *m, con
         target += kUp * dy;
     }
     m_hipsTarget = target;
-}
-
-std::optional<QVector2D> AvatarSolver::solveGaze(const std::array<QVector3D, kFaceLandmarkCount> &pts, bool mirror,
-                                                 bool eyesClosed)
-{
-    if (eyesClosed)
-        return std::nullopt;
-    auto p = [&](int i) { return toCanonical(pts[static_cast<size_t>(i)], mirror); };
-    // Canonical axes of the face: +X toward the avatar's left, up from chin to forehead.
-    const QVector3D axis = (mirror ? p(33) - p(263) : p(263) - p(33)).normalized();
-    QVector3D up = p(10) - p(152);
-    up = (up - axis * QVector3D::dotProduct(up, axis)).normalized();
-    QVector2D iris;
-    for (size_t s = 0; s < 2; ++s) {
-        const QVector3D outer = p(kEyeOuterCorner[s]);
-        const QVector3D inner = p(kEyeInnerCorner[s]);
-        const float width = std::max(outer.distanceToPoint(inner), kMinRatioDenominator);
-        const QVector3D d = p(kIrisCentre[s]) - (outer + inner) * 0.5f;
-        iris += QVector2D(QVector3D::dotProduct(d, axis), QVector3D::dotProduct(d, up)) / width;
-    }
-    iris *= 0.5f;
-    if (!m_gazeRef) {
-        m_gazeRefSum += iris;
-        if (++m_gazeRefFrames >= kGazeRefFrames)
-            m_gazeRef = m_gazeRefSum / static_cast<float>(m_gazeRefFrames);
-        return std::nullopt;
-    }
-    const QVector2D offset = (iris - *m_gazeRef) * kEyeWidthOverRadius;
-    constexpr float kRadToDeg = 180.0f / std::numbers::pi_v<float>;
-    const float yaw = std::clamp(std::asin(std::clamp(offset.x(), -1.0f, 1.0f)) * kRadToDeg, -kMaxGazeYawDegrees, kMaxGazeYawDegrees);
-    const float pitch = std::clamp(std::asin(std::clamp(offset.y(), -1.0f, 1.0f)) * kRadToDeg, -kMaxGazePitchDegrees, kMaxGazePitchDegrees);
-    return QVector2D(m_gazeFilter[0].filter(yaw, m_time), m_gazeFilter[1].filter(pitch, m_time));
 }
 
 void AvatarSolver::solveBlendshapes(const std::array<float, kFaceBlendshapeCount> &scores, const SolverOptions &options,
@@ -967,10 +967,10 @@ void AvatarSolver::solveBlendshapes(const std::array<float, kFaceBlendshapeCount
 
     const float strength = std::clamp(options.expressionStrength, kMinExpressionStrength, kMaxExpressionStrength);
     const float smile = both(FaceBlend::MouthSmileLeft, FaceBlend::MouthSmileRight);
-    e.happy = options.happy ? remap(smile * strength, kHappyStart, kHappyFull) : 0.0f;
+    e.happy = options.happy ? remap(smile * strength - kTalkingHappyMargin * m_talking, kHappyStart, kHappyFull) : 0.0f;
     const float frown = both(FaceBlend::MouthFrownLeft, FaceBlend::MouthFrownRight);
     const float sadness = (frown + kSadInnerBrowShare * at(FaceBlend::BrowInnerUp)) * strength;
-    e.sad = options.sad ? remap(sadness, kSadStart, kSadFull) * (1.0f - remap(smile, kHappyStart, kHappyFull)) : 0.0f;
+    e.sad = options.sad ? remap(sadness - kTalkingSadMargin * m_talking, kSadStart, kSadFull) * (1.0f - remap(smile, kHappyStart, kHappyFull)) : 0.0f;
 
     const float jaw = at(FaceBlend::JawOpen);
     const float funnel = remap(at(FaceBlend::MouthFunnel), kFunnelStart, kFunnelFull);
@@ -1049,16 +1049,22 @@ Expressions AvatarSolver::mouthWithVoice(const Expressions &camera) const
 void AvatarSolver::tick(float dt)
 {
     dt = std::clamp(dt, 0.0f, 0.25f);
+    // Two easing stages in a row: targets arrive at the camera's rate, and a single stage would start and
+    // stop with every one of them (30 fps judder at 60 fps). The second makes the speed continuous as well.
     const float a = 1.0f - std::exp(-dt * m_rotFollow);
     for (int i = 0; i < kBoneCount; ++i) {
         auto &st = m_bones[static_cast<size_t>(i)];
-        st.current = QQuaternion::slerp(st.current, st.target, a);
+        st.eased = QQuaternion::slerp(st.eased, st.target, a);
+        st.current = QQuaternion::slerp(st.current, st.eased, a);
         m_rig.setLocalRotation(static_cast<Bone>(i), st.current);
     }
-    m_hipsCurrent += (m_hipsTarget - m_hipsCurrent) * a;
+    m_hipsEased += (m_hipsTarget - m_hipsEased) * a;
+    m_hipsCurrent += (m_hipsEased - m_hipsCurrent) * a;
     m_rig.setHipsPosition(m_hipsCurrent);
     applyShoulderPosture();
 
+    const bool speaking = m_voice && m_voice->speaking;
+    m_talking = std::clamp(m_talking + dt * (speaking ? kTalkingInPerSecond : -kTalkingOutPerSecond), 0.0f, 1.0f);
     const Expressions target = mouthWithVoice(m_exprTarget);
     const float ea = 1.0f - std::exp(-dt * kExpressionFollow);
     auto ease = [ea](float &cur, float value) { cur += (value - cur) * ea; };
@@ -1121,7 +1127,7 @@ void AvatarSolver::applyIdle(float dt)
     m_exprOut.lookYaw = o.eyeYaw + (m_exprCurrent.lookYaw - o.eyeYaw) * m_gazeWeight;
     m_exprOut.lookPitch = o.eyePitch + (m_exprCurrent.lookPitch - o.eyePitch) * m_gazeWeight;
     if (m_idleOptions.eyeMotion || m_idleOptions.lookAtViewer)
-        m_exprOut.lookPitch -= kEyeDownWhenClosedDegrees * std::max(m_exprOut.blinkLeft, m_exprOut.blinkRight);
+        m_exprOut.lookPitch -= kEyeDownWhenClosedDegrees * remap(std::max(m_exprOut.blinkLeft, m_exprOut.blinkRight), kEyeDownStart, 1.0f);
 
     // Head drift while the face is not tracked, split evenly over neck and head.
     const QQuaternion half = QQuaternion::slerp(QQuaternion(), o.head, 0.5f);

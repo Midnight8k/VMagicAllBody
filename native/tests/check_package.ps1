@@ -1,12 +1,15 @@
 # Checks that the packaged app in dist\VMagicAllBody runs on its own: Qt, Visual Studio and the build
 # folders are removed from PATH, then each subsystem is exercised through the packaged exe.
-# Usage: powershell -ExecutionPolicy Bypass -File native\tests\check_package.ps1 [-Vrm <file.vrm>]
-param([string]$Vrm = '')
+# Usage: powershell -ExecutionPolicy Bypass -File native\tests\check_package.ps1 [-Vrm <file.vrm>] [-App <folder instead of dist\VMagicAllBody>]
+# Close VMagic All Body first: the start-up checks need to be the only copy running.
+param([string]$Vrm = '', [string]$App = '')
 $ErrorActionPreference = 'Stop'
 $native = Split-Path -Parent $PSScriptRoot
-$app = Join-Path (Split-Path -Parent $native) 'dist\VMagicAllBody'
+if (-not $App) { $App = Join-Path (Split-Path -Parent $native) 'dist\VMagicAllBody' }
 $exe = Join-Path $app 'VMagicAllBody.exe'
 if (-not (Test-Path $exe)) { throw "no package at $app; run tools\package.ps1 first" }
+if (Get-Process VMagicAllBody -ErrorAction SilentlyContinue) { throw 'VMagic All Body is running; close it and run this again' }
+$data = Join-Path $env:LOCALAPPDATA 'VMagicAllBody'
 if (-not $Vrm) { $Vrm = Join-Path $native 'tests\data\VRM1_Constraint_Twist_Sample.vrm' }
 
 # Only Windows itself on PATH.
@@ -52,10 +55,37 @@ if ($shown) {
     } catch { $remote = $_.Exception.Message }
 }
 $results['Stream Deck control channel (port 39590)'] = if ($remote -match '"event":"state"') { 'PASS' } else { "FAIL ($remote)" }
+# Starting it again must hand over to the running copy and exit.
+$again = Start-Process $exe -PassThru
+$handedOver = $again.WaitForExit(6000)
+if (-not $handedOver) { $again.Kill() }
+$results['second start hands over to the first'] = if ($shown -and $handedOver -and $again.ExitCode -eq 0 -and -not $proc.HasExited) { 'PASS' } else { "FAIL (exited $handedOver)" }
 if ($shown) { $proc.CloseMainWindow() | Out-Null }
 $exited = $proc.WaitForExit(8000)
 if (-not $exited) { $proc.Kill() }
 $results['main window opens and closes'] = if ($shown -and $exited -and $proc.ExitCode -eq 0) { 'PASS' } else { "FAIL (shown $shown, exited $exited)" }
+
+# A windowed program (subsystem 2) opens no terminal; a console one (3) does.
+$bytes = [System.IO.File]::ReadAllBytes($exe)
+$subsystem = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 0x5C)
+$results['no terminal window'] = if ($subsystem -eq 2) { 'PASS' } else { "FAIL (subsystem $subsystem)" }
+
+# Diagnostics: the run above is in the log, and a crash leaves a report.
+$version = (Get-Item $exe).VersionInfo.ProductVersion
+$log = Join-Path $data 'logs\VMagicAllBody.log'
+$logText = if (Test-Path $log) { Get-Content -Raw $log } else { '' }
+$results['log file'] = if ($version -and $logText -match "VMagic All Body $([regex]::Escape($version)) started" -and
+    $logText -match 'Tracking models loaded') { 'PASS' } else { 'FAIL' }
+$before = @(Get-ChildItem (Join-Path $data 'crashes') -Filter *.dmp -ErrorAction SilentlyContinue).FullName
+$crash = Start-Process $exe -ArgumentList '--crash-test' -PassThru
+if (-not $crash.WaitForExit(20000)) { $crash.Kill() }
+$report = Get-ChildItem (Join-Path $data 'crashes') -Filter *.dmp -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.FullName }
+$results['crash report'] = if ($report -and $report.Length -gt 0) { 'PASS' } else { 'FAIL' }
+$report | Remove-Item -Force # it was only a test
+
+$licenses = 'THIRD-PARTY-NOTICES', 'LGPL-3.0', 'GPL-3.0', 'LGPL-2.1', 'Apache-2.0', 'ONNXRuntime-LICENSE', 'DirectML-LICENSE'
+$missing = $licenses | Where-Object { -not (Test-Path (Join-Path $App "licenses\$_.txt")) }
+$results['license texts'] = if ($missing) { "FAIL (missing $missing)" } else { 'PASS' }
 
 # The Stream Deck plugin file: a zip with the .sdPlugin folder at its root and '/' separators.
 Add-Type -AssemblyName System.IO.Compression.FileSystem

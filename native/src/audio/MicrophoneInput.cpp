@@ -58,25 +58,32 @@ bool MicrophoneInput::start(const QAudioDevice &device, QString *error)
             }, Qt::QueuedConnection);
         }
     });
-    connect(io, &QIODevice::readyRead, this, &MicrophoneInput::readAvailable);
+    startFrom(io, format);
     m_source = std::move(source);
-    m_io = io;
     m_device = device;
-    m_format = format;
-    m_analyzer.reset();
     return true;
+}
+
+void MicrophoneInput::startFrom(QIODevice *stream, const QAudioFormat &format)
+{
+    stop();
+    connect(stream, &QIODevice::readyRead, this, &MicrophoneInput::readAvailable);
+    m_io = stream;
+    m_format = format;
 }
 
 void MicrophoneInput::stop()
 {
-    if (!m_source)
+    if (!m_io)
         return;
-    m_source->disconnect(this);
-    if (m_io)
-        m_io->disconnect(this);
-    m_source->stop();
-    m_source.reset();
+    m_io->disconnect(this);
     m_io = nullptr;
+    if (m_source) {
+        m_source->disconnect(this);
+        m_source->stop();
+        m_source.reset();
+    }
+    m_device = QAudioDevice();
     m_carry.clear();
     m_analyzer.reset();
 }

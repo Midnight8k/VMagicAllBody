@@ -1,7 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
+if(POLICY CMP0177)
+    cmake_policy(SET CMP0177 NEW) # tidy install paths ("./models" is "models")
+endif()
 
 project(VMagicAllBody
-    VERSION 0.1.0
+    VERSION 0.2.0
     LANGUAGES CXX
 )
 
@@ -34,14 +37,24 @@ set_target_properties(onnxruntime::onnxruntime PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${VMAB_ORT_ROOT}/build/native/include"
 )
 
-qt_add_executable(VMagicAllBody
-    src/main.cpp
+# Everything but main.cpp is a library, so that the unit tests (tests/unit) run the same code as the app.
+qt_add_library(vmab_core STATIC
+    src/app/Accessibility.cpp
+    src/app/Accessibility.h
+    src/app/AppearanceDialog.cpp
+    src/app/AppearanceDialog.h
     src/app/AvatarView.cpp
     src/app/AvatarView.h
     src/app/AvatarWindow.cpp
     src/app/AvatarWindow.h
     src/app/CameraPreview.cpp
     src/app/CameraPreview.h
+    src/app/Diagnostics.cpp
+    src/app/Diagnostics.h
+    src/app/DropDown.cpp
+    src/app/DropDown.h
+    src/app/FlowLayout.cpp
+    src/app/FlowLayout.h
     src/app/Language.cpp
     src/app/Language.h
     src/app/MainWindow.cpp
@@ -52,6 +65,8 @@ qt_add_executable(VMagicAllBody
     src/app/RemoteControl.h
     src/app/SelfTest.cpp
     src/app/SelfTest.h
+    src/app/SingleInstance.cpp
+    src/app/SingleInstance.h
     src/app/SkeletonView.cpp
     src/app/SkeletonView.h
     src/app/Theme.cpp
@@ -78,6 +93,8 @@ qt_add_executable(VMagicAllBody
     src/output/VmcSender.h
     src/solver/AvatarSolver.cpp
     src/solver/AvatarSolver.h
+    src/solver/EyeTracker.cpp
+    src/solver/EyeTracker.h
     src/solver/HumanoidRig.cpp
     src/solver/HumanoidRig.h
     src/solver/IdleAnimator.cpp
@@ -102,12 +119,25 @@ qt_add_executable(VMagicAllBody
     src/tracking/TrackingTypes.h
 )
 
+qt_add_executable(VMagicAllBody
+    src/main.cpp
+)
+target_link_libraries(VMagicAllBody
+    PRIVATE
+        vmab_core
+)
+
+# A windowed app: no terminal opens with it. The command-line checks still print to the terminal they
+# are started from (see attachParentConsole in main.cpp).
+set_target_properties(VMagicAllBody PROPERTIES WIN32_EXECUTABLE TRUE)
+
 if(WIN32)
-    target_sources(VMagicAllBody PRIVATE resources/app_icon.rc)
+    configure_file(resources/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
+    target_sources(VMagicAllBody PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
 endif()
 
 # Window icon (title bars, taskbar, Alt+Tab); the .ico above is the executable's own icon.
-qt_add_resources(VMagicAllBody "icons"
+qt_add_resources(vmab_core "icons"
     PREFIX "/icons"
     BASE "resources"
     FILES
@@ -117,7 +147,7 @@ qt_add_resources(VMagicAllBody "icons"
         resources/app_icon_256.png
 )
 
-qt_add_resources(VMagicAllBody "shaders"
+qt_add_resources(vmab_core "shaders"
     PREFIX "/shaders"
     BASE "src/avatar/shaders"
     FILES
@@ -125,15 +155,17 @@ qt_add_resources(VMagicAllBody "shaders"
         src/avatar/shaders/mtoon.frag
 )
 
-target_include_directories(VMagicAllBody
-    PRIVATE
+target_include_directories(vmab_core
+    PUBLIC
         src
 )
 
 # Interface translations (English is the source language). The .qm files are compiled into the
 # executable under :/i18n. Refresh the .ts files after changing strings with:
 #   cmake --build <build dir> --target update_translations
-qt_add_translations(VMagicAllBody
+qt_add_translations(
+    TARGETS vmab_core
+    SOURCE_TARGETS vmab_core VMagicAllBody
     TS_FILES
         translations/vmagicallbody_pt_BR.ts
         translations/vmagicallbody_es.ts
@@ -143,7 +175,7 @@ qt_add_translations(VMagicAllBody
     LUPDATE_OPTIONS -no-obsolete -locations none
 )
 # Qt's own translations (file and colour dialogs, standard buttons) for the same languages.
-qt_add_resources(VMagicAllBody "qt_translations"
+qt_add_resources(vmab_core "qt_translations"
     PREFIX "/i18n"
     BASE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}"
     FILES
@@ -153,8 +185,8 @@ qt_add_resources(VMagicAllBody "qt_translations"
         "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_ja.qm"
 )
 
-target_link_libraries(VMagicAllBody
-    PRIVATE
+target_link_libraries(vmab_core
+    PUBLIC
         Qt6::Widgets
         Qt6::Multimedia
         Qt6::Network
@@ -162,10 +194,12 @@ target_link_libraries(VMagicAllBody
         Qt6::OpenGLWidgets
         Qt6::WebSockets
         onnxruntime::onnxruntime
+        dbghelp
 )
 
-target_compile_definitions(VMagicAllBody
-    PRIVATE
+target_compile_definitions(vmab_core
+    PUBLIC
+        VMAB_VERSION="${PROJECT_VERSION}"
         NOMINMAX
         WIN32_LEAN_AND_MEAN
 )
@@ -176,6 +210,27 @@ target_link_options(VMagicAllBody
     PRIVATE
         $<$<CXX_COMPILER_ID:MSVC>:/STACK:8388608>
 )
+
+# Release builds also produce a .pdb: it stays out of the package, and turns a crash report into a
+# readable call stack. /OPT keeps the exe as small as it is without debug information.
+if(MSVC)
+    target_compile_options(vmab_core PUBLIC $<$<CONFIG:Release>:/Zi>)
+    target_link_options(VMagicAllBody PRIVATE "$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
+endif()
+
+# Measuring test coverage (tools/coverage.ps1, which also turns optimisation off, so that every line keeps
+# its own instructions): linked so that the coverage tool can instrument it.
+option(VMAB_COVERAGE "Build for measuring test coverage" OFF)
+if(VMAB_COVERAGE AND MSVC)
+    target_link_options(vmab_core PUBLIC /PROFILE)
+endif()
+
+# Unit tests (Qt Test, run by ctest); off by default to keep the everyday build quick.
+option(VMAB_BUILD_TESTS "Build the unit tests in tests/unit" ${VMAB_COVERAGE})
+if(VMAB_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests/unit)
+endif()
 
 # Runtime files the executable loads from its own directory: ONNX Runtime, DirectML and the models.
 set(VMAB_MODELS
@@ -197,6 +252,9 @@ add_custom_command(TARGET VMagicAllBody POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         ${VMAB_MODELS}
         "$<TARGET_FILE_DIR:VMagicAllBody>/models"
+    COMMAND "${CMAKE_COMMAND}" -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/licenses"
+        "$<TARGET_FILE_DIR:VMagicAllBody>/licenses"
     VERBATIM
 )
 
@@ -214,6 +272,26 @@ install(FILES "${VMAB_DML_DLL}"
 )
 install(FILES ${VMAB_MODELS}
     DESTINATION ${CMAKE_INSTALL_BINDIR}/models
+)
+# License texts of everything shipped in the folder.
+install(DIRECTORY licenses/
+    DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses
+)
+install(FILES "${VMAB_ORT_ROOT}/LICENSE"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses
+    RENAME ONNXRuntime-LICENSE.txt
+)
+install(FILES "${VMAB_ORT_ROOT}/ThirdPartyNotices.txt"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses
+    RENAME ONNXRuntime-ThirdPartyNotices.txt
+)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/directml/LICENSE.txt"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses
+    RENAME DirectML-LICENSE.txt
+)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/directml/ThirdPartyNotices.txt"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses
+    RENAME DirectML-ThirdPartyNotices.txt
 )
 if(MSVC)
     # The MSVC runtime DLLs go next to the exe (app-local), so the folder runs on a PC without the

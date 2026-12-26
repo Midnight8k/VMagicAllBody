@@ -66,7 +66,7 @@ try {
     foreach ($solid in @($false, $true)) {
         New-Item -Path $key -Force | Out-Null
         Set-ItemProperty -Path $key -Name 'solidBackdrop' -Value ([int]$solid) -Type DWord
-        $proc = Start-Process $exe -ArgumentList '--avatar', "`"$Vrm`"", '--pop-out' -PassThru
+        $proc = Start-Process $exe -ArgumentList '--new-instance', '--avatar', "`"$Vrm`"", '--pop-out' -PassThru
         try {
             $h = [IntPtr]::Zero
             for ($i = 0; $i -lt 40 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $h = [ObsCap]::Find($proc.Id, 'VMagic All Body avatar') }

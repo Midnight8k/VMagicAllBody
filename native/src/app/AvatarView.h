@@ -11,8 +11,12 @@
 #include <memory>
 
 
+// Moves the camera like the mouse does: arrow keys turn it around the avatar, plus and minus zoom, Page Up and
+// Page Down move it up and down, Home resets it. Returns false for any other key.
+bool moveCameraByKey(CameraControl &camera, int key, float avatarHeight);
+
 // Renders the user's VRM driven by the solved rig. Left-drag orbits, right-drag moves the view up
-// and down, the wheel zooms.
+// and down, the wheel zooms; for the keyboard see moveCameraByKey().
 class AvatarView : public QOpenGLWidget
 {
     Q_OBJECT
@@ -44,6 +48,7 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
 
 private:
     void releaseGl();

@@ -15,6 +15,8 @@ public:
 
     void setFrame(const QImage &image, const TrackingFrame &frame);
     void setMirrored(bool mirrored);
+    // Hides the pose's arm lines while the arms are not tracked: they would jump around without meaning anything.
+    void setArmsShown(bool shown);
     void clear();
 
     QSize sizeHint() const override { return {320, 180}; }
@@ -28,4 +30,5 @@ private:
     QImage m_image;
     TrackingFrame m_frame;
     bool m_mirrored = true;
+    bool m_armsShown = true;
 };

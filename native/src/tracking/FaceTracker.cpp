@@ -14,6 +14,7 @@ namespace {
 // face_landmarker.task: face_landmarks_detector (478 points with irises)
 constexpr int kInputSize = 256;
 constexpr float kPresenceThreshold = 0.5f;
+constexpr int kMaxCropSamples = 3;
 constexpr std::array<int, 2> kOutputs{0, 1}; // landmarks, face flag (logit)
 // face_blendshapes_graph.cc: the blendshape model reads these 146 mesh points, as image pixels (x, y).
 constexpr std::array<int, 146> kBlendshapePoints = {
@@ -80,7 +81,10 @@ std::optional<FaceResult> FaceTracker::process(const RgbView &image, const PoseR
     }
 
     const Roi roi = *m_roi;
-    if (!runOnRoi(*m_model, image, roi, kInputSize, kOutputs, m_input, m_outputs, error)) {
+    // A face larger than the model's input is shrunk: average the pixels, or the eyelids and irises jitter.
+    const float shrink = roi.width * static_cast<float>(W) / static_cast<float>(kInputSize);
+    const int samples = std::clamp(static_cast<int>(std::lround(shrink)), 1, kMaxCropSamples);
+    if (!runOnRoi(*m_model, image, roi, kInputSize, kOutputs, m_input, m_outputs, error, samples)) {
         m_roi.reset();
         return std::nullopt;
     }

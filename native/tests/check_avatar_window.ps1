@@ -34,7 +34,7 @@ public static class AvatarWin {
 }
 "@
 
-$proc = Start-Process $exe -ArgumentList '--avatar', "`"$Vrm`"", '--pop-out' -PassThru
+$proc = Start-Process $exe -ArgumentList '--new-instance', '--avatar', "`"$Vrm`"", '--pop-out' -PassThru
 try {
     $hwnd = [IntPtr]::Zero
     for ($i = 0; $i -lt 40 -and $hwnd -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $hwnd = [AvatarWin]::Find($proc.Id, 'VMagic All Body avatar') }

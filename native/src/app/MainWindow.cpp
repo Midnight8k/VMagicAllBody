@@ -1,11 +1,16 @@
 #include "app/MainWindow.h"
 
+#include "app/Accessibility.h"
+#include "app/AppearanceDialog.h"
 #include "app/AvatarView.h"
 #include "app/AvatarWindow.h"
 #include "app/VowelCalibrationDialog.h"
 #include "audio/MicrophoneInput.h"
 #include "avatar/VrmAvatar.h"
 #include "app/CameraPreview.h"
+#include "app/Diagnostics.h"
+#include "app/DropDown.h"
+#include "app/FlowLayout.h"
 #include "app/Language.h"
 #include "app/RemoteControl.h"
 #include "app/SkeletonView.h"
@@ -31,6 +36,8 @@
 #include <QCloseEvent>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QDesktopServices>
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
@@ -39,7 +46,6 @@
 #include <QStackedWidget>
 #include <QUrl>
 #include <QFormLayout>
-#include <QGridLayout>
 #include <QFrame>
 #include <QStyle>
 #include <QTabBar>
@@ -104,7 +110,7 @@ QString imageCorrectionKey(const QByteArray &cameraId)
 {
     return QStringLiteral("camera/%1/imageCorrection").arg(QString::fromLatin1(cameraId.toHex()));
 }
-constexpr int kInfoMessageMs = 4000;
+constexpr int kInfoMessageMs = 8000; // long enough to read the longest one without hurry
 constexpr int kRemoteRetries = 10;
 constexpr int kRemoteRetryMs = 500;
 const QString kSettingsPageKey = QStringLiteral("ui/settingsPage");
@@ -141,10 +147,15 @@ constexpr int kGap = 12;
 constexpr int kCardPadding = 12;
 constexpr int kFieldSpacing = 4;   // label to its control
 constexpr int kSectionSpacing = 16;
+// At 100 % text size; the panel gets wider with the text, up to a share of the window.
 constexpr int kSettingsMinWidth = 340;
 constexpr int kSettingsDefaultWidth = 400;
+constexpr double kSettingsMinWidthMaxScale = 1.4;
+constexpr double kSettingsMaxShare = 0.55;
 constexpr int kViewportDefaultWidth = 880;
 constexpr int kChipRows = 2;
+constexpr double kMaxScaleSideBySide = 1.25; // text size up to which the status fits beside the chips
+constexpr int kViewportBorder = 3; // the widest focus ring
 constexpr int kWindowWidth = 1320;
 constexpr int kWindowHeight = 860;
 
@@ -198,20 +209,67 @@ public:
 protected:
     void resizeEvent(QResizeEvent *event) override
     {
+        arrange();
+        QWidget::resizeEvent(event);
+    }
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::LayoutRequest) // a button got wider: another font or text
+            arrange();
+        return QWidget::event(event);
+    }
+
+private:
+    void arrange()
+    {
         int row = m_layout->spacing() * static_cast<int>(std::max<qsizetype>(0, m_buttons.size() - 1));
         for (const QWidget *b : std::as_const(m_buttons))
             row += b->sizeHint().width();
-        const auto direction = event->size().width() >= row ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
+        const auto direction = width() >= row ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
         if (m_layout->direction() != direction) {
             m_layout->setDirection(direction);
             updateGeometry();
         }
-        QWidget::resizeEvent(event);
     }
 
-private:
     QBoxLayout *m_layout;
     QList<QWidget *> m_buttons;
+};
+
+// Keeps a widget as high as its wrapped content needs. Box layouts would rather cut off the last row than
+// make the window higher; here the avatar view gives way first.
+class KeepWholeHeight : public QObject
+{
+public:
+    explicit KeepWholeHeight(QWidget *widget)
+        : QObject(widget)
+    {
+        widget->installEventFilter(this);
+    }
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest) {
+            auto *widget = static_cast<QWidget *>(watched);
+            widget->setMinimumHeight(std::max(0, widget->heightForWidth(widget->width())));
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+
+// One half of the Full body / Seated switch. The chosen half is bold, which a style sheet does not take into
+// account for the size of the button.
+class SegmentButton : public QPushButton
+{
+public:
+    using QPushButton::QPushButton;
+    QSize sizeHint() const override
+    {
+        QFont bold = font();
+        bold.setWeight(QFont::DemiBold);
+        const int extra = QFontMetrics(bold).horizontalAdvance(text()) - fontMetrics().horizontalAdvance(text());
+        return QPushButton::sizeHint() + QSize(std::max(0, extra), 0);
+    }
+    QSize minimumSizeHint() const override { return sizeHint(); }
 };
 
 // Long entries (device names) are elided in the closed drop-down instead of widening the whole page;
@@ -239,6 +297,7 @@ void addField(QVBoxLayout *layout, const QString &label, QWidget *field)
     auto *box = new QVBoxLayout;
     box->setSpacing(kFieldSpacing);
     QLabel *l = makeLabel(label, "secondary");
+    l->setWordWrap(true);
     l->setBuddy(field);
     box->addWidget(l);
     box->addWidget(field);
@@ -268,6 +327,9 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setWindowTitle(tr("VMagic All Body"));
+    Accessibility::installKeyboardToolTips();
+    // Whatever appears for a moment in the status bar is read aloud too.
+    connect(statusBar(), &QStatusBar::messageChanged, this, [this](const QString &message) { Accessibility::announce(this, message); });
     m_clock.start();
 
     m_worker = new TrackingWorker(TrackingPipeline::defaultModelDirectory());
@@ -369,13 +431,24 @@ MainWindow::MainWindow(QWidget *parent)
     leftLayout->setSpacing(kGap);
     QFrame *viewport = makeCard("viewport");
     auto *viewportLayout = new QVBoxLayout(viewport);
-    viewportLayout->setContentsMargins(1, 1, 1, 1);
+    viewportLayout->setContentsMargins(kViewportBorder, kViewportBorder, kViewportBorder, kViewportBorder);
+    // The views draw their whole area, so their frame shows the keyboard focus.
+    connect(qApp, &QApplication::focusChanged, viewport, [this, viewport](QWidget *, QWidget *now) {
+        const bool focused = now && (now == m_avatarView || now == m_skeletonView);
+        if (viewport->property("keyboardFocus").toBool() == focused)
+            return;
+        viewport->setProperty("keyboardFocus", focused);
+        repolish(viewport);
+    });
     viewportLayout->addWidget(m_viewStack);
-    leftLayout->addWidget(buildCommandBar());
+    QWidget *commandBar = buildCommandBar();
+    QWidget *statusStrip = buildStatusStrip();
+    for (QWidget *bar : {commandBar, statusStrip})
+        new KeepWholeHeight(bar); // owned by the bar
+    leftLayout->addWidget(commandBar);
     leftLayout->addWidget(viewport, 1);
-    leftLayout->addWidget(buildStatusStrip());
+    leftLayout->addWidget(statusStrip);
     QWidget *settings = buildSettings();
-    settings->setMinimumWidth(kSettingsMinWidth);
     splitter->addWidget(left);
     splitter->addWidget(settings);
     splitter->setStretchFactor(0, 1);
@@ -385,6 +458,20 @@ MainWindow::MainWindow(QWidget *parent)
     root->setFocusPolicy(Qt::ClickFocus); // clicking empty space also takes focus off controls
     root->setFocus();
     resize(kWindowWidth, kWindowHeight);
+    // Larger text gets a wider settings panel; otherwise the panel stays as wide as the user made it.
+    auto fitSettings = [splitter, settings, scale = 1.0]() mutable {
+        const double now = Theme::instance().textScale();
+        if (now == scale)
+            return;
+        scale = now;
+        settings->setMinimumWidth(static_cast<int>(kSettingsMinWidth * std::min(now, kSettingsMinWidthMaxScale)));
+        const int total = splitter->width();
+        const int width = static_cast<int>(std::min(kSettingsDefaultWidth * now, total * kSettingsMaxShare));
+        splitter->setSizes({total - width, width});
+    };
+    settings->setMinimumWidth(kSettingsMinWidth);
+    connect(&Theme::instance(), &Theme::changed, splitter, fitSettings);
+    QTimer::singleShot(0, splitter, fitSettings); // once the window has its size
 
     connect(&m_mediaDevices, &QMediaDevices::videoInputsChanged, this, &MainWindow::refreshCameraList);
     connect(&m_mediaDevices, &QMediaDevices::audioInputsChanged, this, &MainWindow::refreshMicrophoneList);
@@ -513,6 +600,23 @@ void MainWindow::bringAvatarBack()
     updateViewMode();
 }
 
+void MainWindow::showAppearance()
+{
+    if (!m_appearance)
+        m_appearance = new AppearanceDialog(this);
+    m_appearance->show(); // not modal: the main window shows every change
+    m_appearance->raise();
+    m_appearance->activateWindow();
+}
+
+void MainWindow::bringToFront()
+{
+    setWindowState(windowState() & ~Qt::WindowMinimized);
+    show();
+    raise();
+    activateWindow();
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     // The avatar window is a separate top-level; it must not keep the application alive.
@@ -585,9 +689,8 @@ MainWindow::~MainWindow()
 QWidget *MainWindow::buildCommandBar()
 {
     QFrame *bar = makeCard();
-    auto *layout = new QHBoxLayout(bar);
+    auto *layout = new FlowLayout(kGap / 2, kGap / 2, bar); // wraps when the text is large
     layout->setContentsMargins(kCardPadding, kCardPadding / 2, kCardPadding, kCardPadding / 2);
-    layout->setSpacing(kGap / 2);
 
     // The one primary action (accent colour); everything else is secondary.
     m_startButton = new QPushButton(tr("Start camera"));
@@ -600,13 +703,16 @@ QWidget *MainWindow::buildCommandBar()
     });
 
     // Body mode: a segmented control, switchable at any time, also with Ctrl+B or from the avatar window's menu.
-    auto *segment = new QHBoxLayout;
+    auto *segments = new QWidget;
+    segments->setProperty("role", QStringLiteral("page"));
+    auto *segment = new QHBoxLayout(segments);
+    segment->setContentsMargins(kGap / 2, 0, 0, 0);
     segment->setSpacing(0);
     auto *bodyGroup = new QButtonGroup(bar);
-    m_fullBodyButton = new QPushButton(tr("Full body"));
+    m_fullBodyButton = new SegmentButton(tr("Full body"));
     m_fullBodyButton->setToolTip(tr("Track your whole body, legs included. Stand back so you are fully in frame. (Ctrl+B)"));
     m_fullBodyButton->setProperty("segment", QStringLiteral("first"));
-    m_seatedButton = new QPushButton(tr("Seated"));
+    m_seatedButton = new SegmentButton(tr("Seated"));
     m_seatedButton->setToolTip(tr("For sitting at a desk: tracks only your upper body, hands and face, and the "
                                   "avatar sits down. The camera only needs to see you from the chest up. (Ctrl+B)"));
     m_seatedButton->setProperty("segment", QStringLiteral("last"));
@@ -651,12 +757,32 @@ QWidget *MainWindow::buildCommandBar()
             popOutAvatar();
     });
 
+    auto *appearanceButton = new QPushButton(tr("Appearance"));
+    appearanceButton->setToolTip(tr("Light or dark, high contrast, font and text size. (Ctrl+,)"));
+    connect(appearanceButton, &QPushButton::clicked, this, &MainWindow::showAppearance);
+    connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Comma), this), &QShortcut::activated, this, &MainWindow::showAppearance);
+    // Text size, with the keys that web browsers use.
+    auto stepOnKeys = [this](const QKeySequence &keys, int direction) {
+        connect(new QShortcut(keys, this), &QShortcut::activated, this, [this, direction] {
+            Theme &theme = Theme::instance();
+            if (direction == 0)
+                theme.setTextSizePreference(0);
+            else
+                theme.stepTextSize(direction);
+            statusBar()->showMessage(tr("Text size: %1%").arg(std::lround(theme.textScale() * 100.0)), kInfoMessageMs);
+        });
+    };
+    stepOnKeys(QKeySequence(Qt::CTRL | Qt::Key_Plus), 1);
+    stepOnKeys(QKeySequence(Qt::CTRL | Qt::Key_Equal), 1); // plus without Shift on many keyboards
+    stepOnKeys(QKeySequence(Qt::CTRL | Qt::Key_Minus), -1);
+    stepOnKeys(QKeySequence(Qt::CTRL | Qt::Key_0), 0);
+
     layout->addWidget(m_startButton);
-    layout->addSpacing(kGap);
-    layout->addLayout(segment);
+    layout->addWidget(segments);
     layout->addWidget(m_seatedHandsButton);
-    layout->addStretch(1);
+    layout->setTrailing();
     layout->addWidget(m_popOutButton);
+    layout->addWidget(appearanceButton);
     return bar;
 }
 
@@ -686,21 +812,37 @@ QWidget *MainWindow::buildStatusStrip()
     auto *layout = new QHBoxLayout(card);
     layout->setContentsMargins(kCardPadding, kCardPadding / 2, kCardPadding, kCardPadding / 2);
     layout->setSpacing(kGap);
-    // Tracking chips, left side above right side; each pair is one body part.
-    auto *chips = new QGridLayout;
-    chips->setHorizontalSpacing(kGap / 2);
-    chips->setVerticalSpacing(kGap / 3);
+    // Tracking chips, left side above right side; each pair is one body part. The pairs wrap when the text is large.
+    auto *chips = new QWidget;
+    chips->setProperty("role", QStringLiteral("page"));
+    auto *chipFlow = new FlowLayout(kGap / 2, kGap / 3, chips);
+    chipFlow->setContentsMargins(0, 0, 0, 0);
+    QVBoxLayout *pair = nullptr;
     for (int i = 0; i < kGateCount; ++i) {
         auto *label = new QLabel(QStringLiteral("\u25CB ") + tr(kGateNames[i]));
         label->setProperty("chip", QStringLiteral("off"));
         label->setAlignment(Qt::AlignCenter);
         m_gateLabels[static_cast<size_t>(i)] = label;
-        chips->addWidget(label, i % kChipRows, i / kChipRows);
+        if (i % kChipRows == 0) {
+            auto *box = new QWidget;
+            box->setProperty("role", QStringLiteral("page"));
+            pair = new QVBoxLayout(box);
+            pair->setContentsMargins(0, 0, 0, 0);
+            pair->setSpacing(kGap / 3);
+            chipFlow->addWidget(box);
+        }
+        pair->addWidget(label);
     }
     m_statusLabel = makeLabel(tr("Loading models…"), "caption");
     m_statusLabel->setWordWrap(true);
     m_statusLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    layout->addLayout(chips);
+    // Large text: the status goes below the chips, where it has the whole width.
+    auto arrange = [layout] {
+        layout->setDirection(Theme::instance().textScale() > kMaxScaleSideBySide ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    };
+    arrange();
+    connect(&Theme::instance(), &Theme::changed, card, arrange);
+    layout->addWidget(chips);
     layout->addWidget(m_statusLabel, 1);
     outer->addWidget(card);
     return strip;
@@ -715,6 +857,7 @@ QWidget *MainWindow::buildSettings()
     auto *tabs = new QTabBar;
     tabs->setExpanding(false);
     tabs->setDrawBase(false);
+    tabs->setAccessibleName(tr("Settings"));
     auto *pages = new QStackedWidget;
     layout->addWidget(tabs);
     layout->addWidget(pages, 1);
@@ -728,7 +871,8 @@ QWidget *MainWindow::buildSettings()
         column->setSpacing(kSectionSpacing);
         column->addWidget(makeLabel(title, "subtitle"));
         auto *scroll = new QScrollArea;
-        scroll->setProperty("role", QStringLiteral("page"));
+        scroll->setProperty("role", QStringLiteral("settingsPage"));
+        scroll->setAccessibleName(title);
         scroll->setWidgetResizable(true);
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -754,18 +898,8 @@ QWidget *MainWindow::buildSettings()
         page->addWidget(m_avatarLabel);
         page->addWidget(buttons);
         page->addWidget(m_showSkeletonCheck);
-        auto *themeCombo = new QComboBox;
-        themeCombo->addItem(tr("Use Windows setting"), static_cast<int>(Qt::ColorScheme::Unknown));
-        themeCombo->addItem(tr("Light"), static_cast<int>(Qt::ColorScheme::Light));
-        themeCombo->addItem(tr("Dark"), static_cast<int>(Qt::ColorScheme::Dark));
-        themeCombo->setCurrentIndex(std::max(0, themeCombo->findData(static_cast<int>(Theme::instance().colorSchemePreference()))));
-        connect(themeCombo, &QComboBox::currentIndexChanged, this, [themeCombo] {
-            Theme::instance().setColorSchemePreference(static_cast<Qt::ColorScheme>(themeCombo->currentData().toInt()));
-        });
-        addField(page, tr("App theme"), themeCombo);
-
         // Interface language: takes effect after a restart (the interface is built once, at start-up).
-        auto *languageCombo = new QComboBox;
+        auto *languageCombo = new DropDown;
         languageCombo->addItem(tr("Use Windows setting"), QString());
         for (const UiLanguage &language : uiLanguages())
             languageCombo->addItem(QString::fromUtf8(language.nativeName), QString::fromLatin1(language.code));
@@ -777,7 +911,8 @@ QWidget *MainWindow::buildSettings()
             QPushButton *restart = ask.addButton(tr("Restart now"), QMessageBox::AcceptRole);
             ask.addButton(tr("Later"), QMessageBox::RejectRole);
             ask.exec();
-            if (ask.clickedButton() == restart && QProcess::startDetached(QCoreApplication::applicationFilePath(), {}))
+            if (ask.clickedButton() == restart && QProcess::startDetached(QCoreApplication::applicationFilePath(),
+                                                                          {QStringLiteral("--after-restart")}))
                 close();
         });
         addField(page, tr("Language"), languageCombo);
@@ -805,6 +940,16 @@ QWidget *MainWindow::buildSettings()
                 QSettings().setValue(QStringLiteral("face/eyes"), on);
                 m_solverOptions.eyes = on;
             });
+            auto *glassesToggle = new ToggleSwitch(tr("I wear glasses"));
+            glassesToggle->setToolTip(tr("Turn this on if you wear glasses: reflections and frames can hide your eyes from "
+                                         "the camera. Blinks then need less eyelid movement and the gaze is steadier. "
+                                         "Winks have to be clearer. After changing it, look at the screen for a second."));
+            glassesToggle->setChecked(moodSettings.value(QStringLiteral("face/glasses"), false).toBool());
+            m_solverOptions.glasses = glassesToggle->isChecked();
+            connect(glassesToggle, &QCheckBox::toggled, this, [this](bool on) {
+                QSettings().setValue(QStringLiteral("face/glasses"), on);
+                m_solverOptions.glasses = on;
+            });
             auto *moodSlider = new QSlider(Qt::Horizontal);
             moodSlider->setRange(50, 200);
             moodSlider->setValue(moodSettings.value(QStringLiteral("face/expressionStrength"), 100).toInt());
@@ -828,6 +973,7 @@ QWidget *MainWindow::buildSettings()
             mood->addWidget(happyToggle);
             mood->addWidget(sadToggle);
             mood->addWidget(eyesToggle);
+            mood->addWidget(glassesToggle);
             auto *sensitivity = new QVBoxLayout;
             sensitivity->setSpacing(0);
             sensitivity->addWidget(makeLabel(tr("Sensitivity"), "caption"));
@@ -916,14 +1062,34 @@ QWidget *MainWindow::buildSettings()
         }
         m_solver.setIdleOptions(m_idleOptions);
         page->addLayout(idle);
+
+        // Version, licenses and the log: what a bug report needs.
+        auto *about = new QVBoxLayout;
+        about->setSpacing(kFieldSpacing);
+        about->addWidget(makeLabel(tr("About"), "secondary"));
+        QLabel *version = makeLabel(tr("Version %1").arg(QCoreApplication::applicationVersion()), "caption");
+        version->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        about->addWidget(version);
+        auto *licensesButton = new QPushButton(tr("Licenses"));
+        connect(licensesButton, &QPushButton::clicked, this, [] {
+            const QDir app(QCoreApplication::applicationDirPath());
+            QDesktopServices::openUrl(QUrl::fromLocalFile(app.filePath(QStringLiteral("licenses/THIRD-PARTY-NOTICES.txt"))));
+        });
+        auto *logButton = new QPushButton(tr("Open log folder"));
+        logButton->setToolTip(tr("If something goes wrong, the log and crash reports here help to find out why. They stay "
+                                 "on this PC."));
+        connect(logButton, &QPushButton::clicked, this,
+                [] { QDesktopServices::openUrl(QUrl::fromLocalFile(Diagnostics::dataDirectory())); });
+        about->addWidget(new ButtonRow({licensesButton, logButton}));
+        page->addLayout(about);
         page->addStretch(1);
     }
 
     // Camera
     {
         QVBoxLayout *page = addPage(tr("Camera"), tr("Camera"));
-        m_cameraCombo = new QComboBox;
-        m_imageCorrectionCombo = new QComboBox;
+        m_cameraCombo = new DropDown;
+        m_imageCorrectionCombo = new DropDown;
         m_imageCorrectionCombo->addItem(tr("Image as delivered"), static_cast<int>(ImageCorrection::None));
         m_imageCorrectionCombo->addItem(tr("Rotate image 180°"), static_cast<int>(ImageCorrection::Rotate180));
         m_imageCorrectionCombo->addItem(tr("Flip image vertically"), static_cast<int>(ImageCorrection::FlipVertical));
@@ -939,12 +1105,12 @@ QWidget *MainWindow::buildSettings()
     // Tracking
     {
         QVBoxLayout *page = addPage(tr("Tracking"), tr("Tracking"));
-        m_poseModelCombo = new QComboBox;
+        m_poseModelCombo = new DropDown;
         m_poseModelCombo->addItem(tr("Lite (fastest)"), static_cast<int>(PoseModel::Lite));
         m_poseModelCombo->addItem(tr("Full"), static_cast<int>(PoseModel::Full));
         m_poseModelCombo->addItem(tr("Heavy (most accurate)"), static_cast<int>(PoseModel::Heavy));
         m_poseModelCombo->setCurrentIndex(1);
-        m_deviceCombo = new QComboBox;
+        m_deviceCombo = new DropDown;
         m_deviceCombo->addItem(tr("GPU (DirectML)"), static_cast<int>(ExecutionDevice::DirectML));
         m_deviceCombo->addItem(tr("CPU"), static_cast<int>(ExecutionDevice::Cpu));
         connect(m_poseModelCombo, &QComboBox::currentIndexChanged, this, &MainWindow::reloadModels);
@@ -974,6 +1140,7 @@ QWidget *MainWindow::buildSettings()
         m_smoothingSlider = new QSlider(Qt::Horizontal);
         m_smoothingSlider->setRange(0, 100);
         m_smoothingSlider->setValue(50);
+        m_smoothingSlider->setAccessibleName(tr("Smoothing"));
         connect(m_smoothingSlider, &QSlider::valueChanged, this, &MainWindow::applyOptions);
         auto *smoothing = new QVBoxLayout;
         smoothing->setSpacing(0);
@@ -1007,7 +1174,7 @@ QWidget *MainWindow::buildSettings()
         m_micCheck = new ToggleSwitch(tr("Move the mouth when I talk"));
         m_micCheck->setToolTip(tr("Lip sync from the microphone, together with the camera: while you talk, your voice "
                                   "picks the mouth shape (A, I, U, E, O); when you are silent, the camera drives the mouth."));
-        m_micCombo = new QComboBox;
+        m_micCombo = new DropDown;
         m_micMeter = new QProgressBar;
         m_micMeter->setRange(0, 100);
         m_micMeter->setTextVisible(false);
@@ -1016,6 +1183,7 @@ QWidget *MainWindow::buildSettings()
         m_micSensitivity = new QSlider(Qt::Horizontal);
         m_micSensitivity->setRange(0, 100);
         m_micSensitivity->setValue(kDefaultMicSensitivity);
+        m_micSensitivity->setAccessibleName(tr("Microphone sensitivity"));
         m_micSensitivity->setToolTip(tr("Higher picks up quieter speech; lower ignores more background noise."));
         connect(m_micCheck, &QCheckBox::toggled, this, [this](bool on) {
             QSettings().setValue(kMicEnabledKey, on);
@@ -1291,12 +1459,25 @@ void MainWindow::publishRemoteState()
 
 void MainWindow::setCameraState(CameraState state)
 {
+    if (state != m_cameraState && state != CameraState::Starting)
+        Accessibility::announce(this, state == CameraState::Running ? tr("Camera started.") : tr("Camera stopped."));
     m_cameraState = state;
     publishRemoteState();
     if (!m_startButton)
         return;
     m_startButton->setText(state == CameraState::Stopped ? tr("Start camera") : tr("Stop camera"));
-    m_startButton->setEnabled(state != CameraState::Starting);
+    // A disabled button loses the focus to its neighbour; give it back, or the next Space presses that one.
+    if (state == CameraState::Starting && m_startButton->hasFocus()) {
+        m_startButton->setEnabled(false);
+        m_focusAfterStart = QApplication::focusWidget();
+    } else {
+        m_startButton->setEnabled(state != CameraState::Starting);
+    }
+    if (state != CameraState::Starting) {
+        if (m_focusAfterStart && m_focusAfterStart == QApplication::focusWidget())
+            m_startButton->setFocus(Qt::OtherFocusReason);
+        m_focusAfterStart = nullptr;
+    }
     m_cameraCombo->setEnabled(state == CameraState::Stopped);
 }
 
@@ -1354,6 +1535,7 @@ void MainWindow::applyOptions()
     m_solverOptions.ground = m_groundCheck->isChecked();
     m_solver.setSmoothing(static_cast<float>(m_smoothingSlider->value()) / 100.0f);
     m_preview->setMirrored(m_solverOptions.mirror);
+    m_preview->setArmsShown(AvatarSolver::armsTracked(m_solverOptions)); // only draw what moves the avatar
 
     // Hand inference is skipped while seated hand tracking is stopped (saves GPU time).
     const PipelineOptions pipeline{m_solverOptions.hands && (!seated || m_seatedHands), m_solverOptions.face, seated};
@@ -1441,6 +1623,7 @@ void MainWindow::onModelsLoaded(const QString &device)
 {
     m_modelsReady = true;
     m_deviceText = device;
+    qInfo("Tracking models loaded on %s", qPrintable(device));
     clearError(ErrorSource::Models);
     updateStatus();
 }
@@ -1458,6 +1641,10 @@ void MainWindow::setError(ErrorSource source, const QString &message)
     if (slot == message)
         return;
     slot = message;
+    if (!message.isEmpty()) {
+        qWarning("Shown to the user: %s", qPrintable(message));
+        Accessibility::announce(this, message, Accessibility::Urgency::Assertive);
+    }
     QStringList active;
     for (const QString &e : m_errors) {
         if (!e.isEmpty())

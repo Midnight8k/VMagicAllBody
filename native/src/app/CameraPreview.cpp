@@ -1,5 +1,7 @@
 #include "app/CameraPreview.h"
 
+#include "app/Accessibility.h"
+
 #include <QPainter>
 
 #include <array>
@@ -16,6 +18,9 @@ constexpr std::array<std::pair<int, int>, 21> kHandEdges{{
     {0, 1}, {1, 2}, {2, 3}, {3, 4}, {0, 5}, {5, 6}, {6, 7}, {7, 8}, {5, 9}, {9, 10}, {10, 11},
     {11, 12}, {9, 13}, {13, 14}, {14, 15}, {15, 16}, {13, 17}, {0, 17}, {17, 18}, {18, 19}, {19, 20},
 }};
+// Elbows, wrists and the pose model's hand points.
+constexpr int kFirstArmPoint = 13;
+constexpr int kLastArmPoint = 22;
 constexpr float kMinVisibility = 0.5f;
 constexpr int kFaceDotStep = 6;
 
@@ -27,6 +32,7 @@ CameraPreview::CameraPreview(QWidget *parent)
     QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     policy.setHeightForWidth(true);
     setSizePolicy(policy);
+    Accessibility::setPicture(this, tr("Camera preview"));
 }
 
 void CameraPreview::setFrame(const QImage &image, const TrackingFrame &frame)
@@ -42,6 +48,12 @@ void CameraPreview::setMirrored(bool mirrored)
     update();
 }
 
+void CameraPreview::setArmsShown(bool shown)
+{
+    m_armsShown = shown;
+    update();
+}
+
 void CameraPreview::clear()
 {
     m_image = QImage();
@@ -54,7 +66,7 @@ void CameraPreview::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.fillRect(rect(), Qt::black);
     if (m_image.isNull()) {
-        painter.setPen(QColor(139, 145, 156));
+        painter.setPen(QColor(169, 175, 186));
         painter.drawText(rect(), Qt::AlignCenter, tr("No camera"));
         return;
     }
@@ -73,7 +85,10 @@ void CameraPreview::paintEvent(QPaintEvent *)
     if (m_frame.pose) {
         painter.setPen(QPen(QColor(106, 168, 255, 230), 2.0));
         const auto &lm = m_frame.pose->image;
+        auto isArm = [](int i) { return i >= kFirstArmPoint && i <= kLastArmPoint; };
         for (const auto &[a, b] : kPoseEdges) {
+            if (!m_armsShown && (isArm(a) || isArm(b)))
+                continue;
             const auto &p = lm[static_cast<size_t>(a)];
             const auto &q = lm[static_cast<size_t>(b)];
             if (p.visibility > kMinVisibility && q.visibility > kMinVisibility)

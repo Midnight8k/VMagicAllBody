@@ -10,6 +10,7 @@
 #include <QMainWindow>
 #include <QMediaCaptureSession>
 #include <QMediaDevices>
+#include <QPointer>
 #include <QThread>
 #include <QTimer>
 
@@ -17,6 +18,7 @@
 #include <functional>
 #include <memory>
 
+class AppearanceDialog;
 class AvatarView;
 class MicrophoneInput;
 class QProgressBar;
@@ -51,6 +53,8 @@ public:
     bool openAvatar(const QString &path, RememberAvatar remember);
     // Moves the loaded avatar into the transparent desktop window (no-op without an avatar).
     void showAvatarOnDesktop() { popOutAvatar(); }
+    // Restores the window if it is minimised and puts it in front of the others.
+    void bringToFront();
 
 private slots:
     void startCamera();
@@ -73,6 +77,7 @@ private slots:
     void onTick();
     void openAvatarDialog();
     void chooseBackground();
+    void showAppearance();
     void updateViewMode();
     void popOutAvatar();
     void bringAvatarBack();
@@ -88,6 +93,8 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
+    friend class MainWindowTest; // tests/unit: plays camera frames without opening the real camera
+
     enum class CameraState {
         Stopped,
         Starting,
@@ -138,6 +145,8 @@ private:
     QPushButton *m_micDefaultVowelsButton = nullptr;
     int m_micMeterStyle = -1; // 0 quiet, 1 speaking; avoids restyling every tick
     CameraState m_cameraState = CameraState::Stopped;
+    QPointer<QWidget> m_focusAfterStart; // where the focus went when the start button was disabled
+    AppearanceDialog *m_appearance = nullptr; // made when first shown; a child of this window
 
     QTimer m_tickTimer;
     QElapsedTimer m_clock;

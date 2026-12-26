@@ -2,12 +2,12 @@
 
 #include "audio/VoiceAnalyzer.h"
 #include "solver/IdleAnimator.h"
+#include "solver/EyeTracker.h"
 #include "solver/HumanoidRig.h"
 #include "solver/OneEuro.h"
 #include "tracking/TrackingTypes.h"
 
 #include <QQuaternion>
-#include <QVector2D>
 #include <QVector3D>
 
 #include <array>
@@ -24,7 +24,7 @@ struct SolverOptions
 {
     BodyMode bodyMode = BodyMode::FullBody;
     bool mirror = true;
-    bool hands = true;
+    bool hands = true; // hands and fingers; in Seated mode, false also rests the arms (like seatedHands)
     bool face = true;
     bool legs = true;
     bool moveRoot = true;
@@ -42,6 +42,8 @@ struct SolverOptions
     float expressionStrength = 1.0f; // 0.5..2: how easily a smile or a sad face shows on the avatar
     // Eye gaze from the irises, relative to where the user's eyes rest (looking at the screen).
     bool eyes = true;
+    // The user wears glasses: blinks and gaze allow for lens reflections and frames.
+    bool glasses = false;
 };
 
 enum class GatePart {
@@ -120,6 +122,8 @@ public:
     // Re-centres the root (sideways/vertical movement) on the next tracked frame.
     void resetRootReference();
     void setSmoothing(float amount);
+    // Seated with the hands not tracked, the arms are not tracked either: they rest on the lap.
+    static bool armsTracked(const SolverOptions &options);
     // Microphone lip sync for the next ticks (std::nullopt when no microphone is used). While the voice
     // is speaking it picks the mouth shape, and the mouth opens as far as the louder of voice and camera;
     // otherwise the camera alone drives the mouth.
@@ -145,6 +149,7 @@ private:
         QQuaternion solved;
         bool hasSolved = false;
         QQuaternion target;
+        QQuaternion eased; // between target and current, see tick()
         QQuaternion current;
     };
 
@@ -165,10 +170,12 @@ private:
 
     // Two-segment limb (arm or leg): aims the upper bone with a bend-plane twist, then the lower bone.
     void solveLimb(Bone upper, Bone lower, const QVector3D &root, const QVector3D &joint, const QVector3D &end, float weight);
+    void updateHipsSeen(const float *vis, const SolverOptions &options, float dt);
     void solveTorso(const QVector3D *m, const float *vis, const SolverOptions &options, float dt);
     // Seated: forward / back lean of the spine and chest, from how close the face is to the camera.
     void solveLean(const TrackingFrame *frame, const SolverOptions &options, float dt);
-    void solveShoulders(const QVector3D *m, const float *vis, const SolverOptions &options);
+    void solveShoulders(const QVector3D *m, const float *vis, const SolverOptions &options, float dt);
+    void resetShoulders(); // forgets the resting height: it is measured again
     void solveArms(const TrackingFrame *frame, const QVector3D *m, const float *vis, const SolverOptions &options, float dt);
     void solveHands(const TrackingFrame *frame, const QVector3D *m, const float *vis, const SolverOptions &options, float dt);
     void solveLegs(const QVector3D *m, const float *vis, const SolverOptions &options, float dt);
@@ -177,11 +184,8 @@ private:
     // estimates in `e`, which stay as the fallback when the model is not available).
     void solveBlendshapes(const std::array<float, kFaceBlendshapeCount> &scores, const SolverOptions &options, Expressions &e);
     // Eyebrow raise (> 0) or frown (< 0) per subject side (0 = right, 1 = left), from the face mesh.
-    // Gaze (yaw, pitch in degrees, relative to the head) from the iris positions; nullopt while it cannot
-    // be measured (eyes closed, resting position not learned yet).
-    std::optional<QVector2D> solveGaze(const std::array<QVector3D, kFaceLandmarkCount> &pts, bool mirror, bool eyesClosed);
     std::array<float, 2> solveBrows(const std::array<QVector3D, kFaceLandmarkCount> &pts, bool eyesClosed, float dt);
-    void solveRoot(const TrackingFrame *frame, const QVector3D *m, const float *vis, bool torsoOk, const SolverOptions &options);
+    void solveRoot(const TrackingFrame *frame, const QVector3D *m, bool torsoOk, const SolverOptions &options);
 
     HumanoidRig &m_rig;
     std::array<BoneState, kBoneCount> m_bones{};
@@ -192,6 +196,7 @@ private:
     QVector3D m_restHips;
     float m_restFootMin = 0.0f;
     QVector3D m_hipsTarget;
+    QVector3D m_hipsEased;
     QVector3D m_hipsCurrent;
 
     PointFilter m_poseFilter = PointFilter(PoseIndex::Count);
@@ -199,6 +204,12 @@ private:
     std::array<std::optional<BodySide>, 2> m_handSource = {std::nullopt, std::nullopt};
     // Filter clock time each avatar hand last had hand-model landmarks (for riding out short dropouts).
     std::array<double, 2> m_handSeen = {-1.0e9, -1.0e9};
+    // ...and when the pose and the face were last seen: their filters also ride out short dropouts.
+    double m_poseSeen = -1.0e9;
+    double m_faceSeen = -1.0e9;
+    // Full body: whether the hips are in view (with hysteresis), and how far the torso follows them (eased).
+    bool m_hipsSeen = false;
+    float m_hipsWeight = 0.0f;
     std::array<OneEuro, 4> m_headFilter{};
     std::array<OneEuro, 2> m_rootFilter{};
     // Seated shoulders: resting height of each shoulder below the ears, averaged over the first frames.
@@ -207,15 +218,24 @@ private:
     std::array<float, 2> m_shoulderRefSum = {0.0f, 0.0f};
     int m_shoulderRefFrames = 0;
     std::array<OneEuro, 2> m_shoulderFilter{};
+    // Height above resting the avatar shows (metres), held still until the shoulder clearly moves.
+    static constexpr float kShoulderHoldMetres = 0.015f;
+    static constexpr float kShoulderSettledMetres = 0.003f;
+    static constexpr float kShoulderFollowPerSecond = 6.0f;
+    static constexpr SettledValue kShoulderRest{kShoulderHoldMetres, kShoulderSettledMetres, kShoulderFollowPerSecond};
+    std::array<SettledValue, 2> m_shoulderShown = {kShoulderRest, kShoulderRest};
     // Seated lean: resting distance from the camera (metres, from the face's size), averaged over the
-    // first second of seated face tracking; the filtered lean (degrees, forward > 0); and the world
-    // rotation it gave the chest this frame.
+    // first second of seated face tracking; the lean shown (degrees, forward > 0), held still until the
+    // person clearly moves; and the world rotation it gave the chest this frame.
     static constexpr int kLeanRefFrames = 30;
     std::optional<float> m_leanRef = std::nullopt;
     float m_leanRefSum = 0.0f;
     int m_leanRefFrames = 0;
     OneEuro m_leanFilter;
-    float m_leanDegrees = 0.0f;
+    static constexpr float kLeanHoldDegrees = 1.0f;
+    static constexpr float kLeanSettledDegrees = 0.2f;
+    static constexpr float kLeanFollowPerSecond = 6.0f;
+    SettledValue m_leanDegrees{kLeanHoldDegrees, kLeanSettledDegrees, kLeanFollowPerSecond};
     QQuaternion m_leanQ;
     // Eyebrows, per subject side (0 = right, 1 = left): resting height (eyebrow above the eye-corner line,
     // over the eye spacing), averaged over the first second of face tracking and then followed slowly;
@@ -232,16 +252,9 @@ private:
     std::array<float, kFaceBlendshapeCount> m_blendRefSum{};
     int m_blendRefFrames = 0;
     std::array<OneEuro, kFaceBlendshapeCount> m_blendFilter{};
-    // Eye gaze: resting iris position (both eyes averaged: along the eye line and up, in eye widths),
-    // averaged over the first second of face tracking; the filtered gaze; the gaze shown (held still
-    // between eye movements, like a fixation); and how far it replaces the idle eye motion (eased).
-    static constexpr int kGazeRefFrames = 30;
-    std::optional<QVector2D> m_gazeRef = std::nullopt;
-    QVector2D m_gazeRefSum;
-    int m_gazeRefFrames = 0;
-    std::array<OneEuro, 2> m_gazeFilter{};
-    std::optional<QVector2D> m_gazeHeld = std::nullopt;
-    float m_gazeMoveTime = 0.0f; // > 0 while an eye movement is under way (the shown gaze follows closely)
+    // Blinks and gaze, measured against the user's own eyes; and how far the tracked gaze replaces the
+    // idle eye motion (eased).
+    EyeTracker m_eyes;
     bool m_gazeTracked = false;
     float m_gazeWeight = 0.0f;
     std::array<float, 2> m_browLevel = {0.0f, 0.0f};
@@ -250,9 +263,12 @@ private:
     QQuaternion m_headNeutral;
     struct RootRef { float cx; float cy; int anchor; };
     std::optional<RootRef> m_rootRef = std::nullopt;
+    float m_rootSideways = 0.0f; // metres from the reference, last tracked
+    float m_rootVertical = 0.0f;
 
     Expressions m_exprTarget;
     std::optional<VoiceState> m_voice = std::nullopt;
+    float m_talking = 0.0f; // 0..1, eased: the microphone hears speech
     Expressions m_exprOut;
     IdleOptions m_idleOptions;
     IdleAnimator m_idle = IdleAnimator(std::random_device{}());

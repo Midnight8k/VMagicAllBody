@@ -1,5 +1,7 @@
 #include "app/AvatarWindow.h"
 
+#include "app/Accessibility.h"
+#include "app/AvatarView.h"
 #include "avatar/AvatarRenderer.h"
 #include "avatar/VrmAvatar.h"
 
@@ -36,6 +38,7 @@ constexpr float kMaxZoom = 4.0f;
 constexpr float kYawStepDeg = 15.0f;
 constexpr int kWheelStep = 120;
 constexpr int kMsaaSamples = 4;
+constexpr int kKeyMove = 20; // pixels per Ctrl+arrow
 constexpr int kScreenMarginDivisor = 20; // default position: 5% of the screen width from the right edge
 
 } // namespace
@@ -48,6 +51,10 @@ AvatarWindow::AvatarWindow(QWidget *parent)
     setAttribute(Qt::WA_TranslucentBackground, !m_solidBackdrop);
     setWindowTitle(tr("VMagic All Body avatar"));
     setMinimumSize(kMinSide, kMinSide);
+    Accessibility::setPicture(this, windowTitle(),
+                              tr("Arrow keys turn the view, plus and minus zoom, Home resets it. Ctrl with the arrow keys moves the "
+                                 "window, Ctrl with plus or minus resizes it. The menu key opens the options, Escape goes back to "
+                                 "the main window."));
     // Fall back to the default spot if nothing was saved or the saved monitor is gone.
     const bool restored = restoreGeometry(settings.value(kGeometryKey).toByteArray());
     if (!restored || !QGuiApplication::screenAt(geometry().center())) {
@@ -209,17 +216,21 @@ void AvatarWindow::wheelEvent(QWheelEvent *event)
     const QPoint delta = event->angleDelta();
     const float steps = static_cast<float>(delta.y() != 0 ? delta.y() : delta.x()) / kWheelStep;
     if (event->modifiers() & Qt::ControlModifier) {
-        // Resize around the bottom centre, so the avatar keeps standing in the same spot.
-        const float factor = std::pow(kResizePerWheelStep, steps);
-        const QSize newSize(std::max(kMinSide, static_cast<int>(width() * factor)), std::max(kMinSide, static_cast<int>(height() * factor)));
-        const QPoint bottomCentre(x() + width() / 2, y() + height());
-        setGeometry(bottomCentre.x() - newSize.width() / 2, bottomCentre.y() - newSize.height(), newSize.width(), newSize.height());
+        resizeBy(std::pow(kResizePerWheelStep, steps));
     } else if (event->modifiers() & Qt::ShiftModifier) {
         m_camera.yawDeg += steps * kYawStepDeg; // turn the view around the avatar
     } else {
         m_camera.zoom = std::clamp(m_camera.zoom * std::pow(kZoomPerWheelStep, steps), kMinZoom, kMaxZoom);
     }
     renderFrame();
+}
+
+void AvatarWindow::resizeBy(float factor)
+{
+    // Around the bottom centre, so the avatar keeps standing in the same spot.
+    const QSize newSize(std::max(kMinSide, static_cast<int>(width() * factor)), std::max(kMinSide, static_cast<int>(height() * factor)));
+    const QPoint bottomCentre(x() + width() / 2, y() + height());
+    setGeometry(bottomCentre.x() - newSize.width() / 2, bottomCentre.y() - newSize.height(), newSize.width(), newSize.height());
 }
 
 void AvatarWindow::contextMenuEvent(QContextMenuEvent *event)
@@ -274,8 +285,26 @@ void AvatarWindow::contextMenuEvent(QContextMenuEvent *event)
 
 void AvatarWindow::keyPressEvent(QKeyEvent *event)
 {
-    if (event->key() == Qt::Key_Escape)
+    const int key = event->key();
+    if (key == Qt::Key_Escape) {
         emit returnRequested();
+        return;
+    }
+    if (event->modifiers() & Qt::ControlModifier) {
+        if (key == Qt::Key_Left || key == Qt::Key_Right)
+            move(x() + (key == Qt::Key_Left ? -kKeyMove : kKeyMove), y());
+        else if (key == Qt::Key_Up || key == Qt::Key_Down)
+            move(x(), y() + (key == Qt::Key_Up ? -kKeyMove : kKeyMove));
+        else if (key == Qt::Key_Plus || key == Qt::Key_Equal)
+            resizeBy(kResizePerWheelStep);
+        else if (key == Qt::Key_Minus)
+            resizeBy(1.0f / kResizePerWheelStep);
+        else
+            QWidget::keyPressEvent(event);
+        return;
+    }
+    if (m_avatar && moveCameraByKey(m_camera, key, m_avatar->height()))
+        renderFrame();
     else
         QWidget::keyPressEvent(event);
 }

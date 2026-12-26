@@ -53,13 +53,52 @@ private:
     float m_dx = 0.0f;
 };
 
+// A shown value that rests until the measured one has clearly moved away from it, then follows until it has
+// caught up, and rests again: small wandering of the measurement never shows, real changes do.
+class SettledValue
+{
+public:
+    // Same units as the value: how far the measurement must move before it is followed, and how close
+    // counts as caught up. perSecond: how quickly it follows.
+    constexpr SettledValue(float hold, float settled, float perSecond)
+        : m_hold(hold)
+        , m_settled(settled)
+        , m_perSecond(perSecond)
+    {
+    }
+    float value() const { return m_value; }
+    void reset(float value = 0.0f)
+    {
+        m_value = value;
+        m_moving = false;
+    }
+    float follow(float measured, float dt)
+    {
+        m_moving = m_moving || std::abs(measured - m_value) > m_hold;
+        if (m_moving) {
+            m_value += (measured - m_value) * std::min(1.0f, dt * m_perSecond);
+            m_moving = std::abs(measured - m_value) > m_settled;
+        }
+        return m_value;
+    }
+
+private:
+    float m_hold;
+    float m_settled;
+    float m_perSecond;
+    float m_value = 0.0f;
+    bool m_moving = false;
+};
+
 // Filters N 3D points component-wise, after rejecting one-frame glitches.
 //
 // Glitch rejection: a sample that jumps more than the spike threshold away from both the previous
 // sample and the last output is held back for one frame (the last output is returned instead). If the
 // next sample confirms it, it was real (fast) motion and filtering continues from there; if the next
 // sample is back near the old position, the glitch never reaches the output. A point is never held two
-// frames in a row, so fast motion costs at most one frame of delay.
+// frames in a row, so fast motion costs at most one frame of delay. A jump that carries on in the direction
+// the point was already moving is fast motion, not a glitch, and is never held (holding every other frame
+// of a quick arm movement would make it stutter).
 class PointFilter
 {
 public:
@@ -86,7 +125,10 @@ public:
     QVector3D filter(int index, const QVector3D &p, double t)
     {
         PointState &st = m_points[static_cast<size_t>(index)];
-        if (m_spike > 0.0f && st.initialized && !st.held && (p - st.previousRaw).length() > m_spike
+        const QVector3D step = st.initialized ? p - st.previousRaw : QVector3D();
+        const bool carriesOn = st.lastStep.length() > m_spike && QVector3D::dotProduct(step, st.lastStep) > 0.0f;
+        st.lastStep = step;
+        if (m_spike > 0.0f && st.initialized && !st.held && !carriesOn && step.length() > m_spike
             && (p - st.lastOut).length() > m_spike) {
             st.held = true;
             st.previousRaw = p;
@@ -103,6 +145,7 @@ public:
 private:
     struct PointState
     {
+        QVector3D lastStep;
         QVector3D previousRaw;
         QVector3D lastOut;
         bool initialized = false;

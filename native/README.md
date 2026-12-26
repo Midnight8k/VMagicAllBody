@@ -12,6 +12,7 @@ The window follows **Fluent 2**, the Windows 11 design language, built on Qt Wid
   - The **Full body / Seated** switch.
   - The hands button, shown only when seated.
   - **Pop out avatar**.
+  - **Appearance**: theme, contrast, font and text size (also **Ctrl+,**).
 - **Viewport:** the avatar, in a rounded card.
 - **Status strip:**
   - One chip per tracked body part: ● tracking, ○ not tracking.
@@ -20,15 +21,24 @@ The window follows **Fluent 2**, the Windows 11 design language, built on Qt Wid
 - **Settings** (right), split into pages: **Avatar · Camera · Tracking · Voice · Output**. The app reopens on the last page you used.
 
 **Look:**
-- **Light and dark:** the app follows Windows' light/dark setting live. **App theme** on the Avatar page can force Light or Dark.
+- **Appearance** opens a small window. Every choice there applies to the whole app at once and is remembered; **Reset** goes back to the Windows look.
+  - **Theme:** follow Windows' light/dark setting live (the default), or always Light or Dark.
+  - **High contrast:** black and white with strong outlines, for light and dark. If a Windows contrast theme is on, the app uses its colours instead.
+  - **Font:** any installed text font. The easiest to read come first: Verdana, Tahoma, Calibri and others, and Atkinson Hyperlegible, Lexend or OpenDyslexic if you have installed them. Symbol fonts are left out.
+  - **Text size:** follow Windows' *Accessibility > Text size* (the default), or 100% to 200%. **Ctrl+Plus**, **Ctrl+Minus** and **Ctrl+0** change it from the main window.
 - **Accent colour:** your Windows accent colour is used, adjusted if needed to keep 4.5:1 contrast.
 - **Colours** come only from role-based tokens named after Fluent 2 (`src/app/Theme.h`); no widget hard-codes a colour.
-- **Type:** Segoe UI Variable, on a modular scale (Minor Third, 16 px body), sized in points so it follows Windows text scaling. At most three sizes are used per screen.
+- **Type:** Segoe UI Variable by default, on a modular scale (Minor Third, 16 px body), sized in points so it follows the display scaling, times the chosen text size. At most three sizes are used per screen.
 - **Toggles:** on/off settings are toggle switches. They're still checkboxes for screen readers, and the knob animates for 150 ms, or instantly when Windows animation effects are off.
 
 **Accessibility:**
+- **Contrast:** text has at least 4.5:1 against its background, also on hovered and pressed buttons, and 7:1 in high contrast. The unit tests check this.
+- **Large text:** the command bar, the tracking chips and long labels wrap, and the settings panel gets wider, so nothing is cut off at 200%.
 - State is never shown by colour alone: chips use ●/○, selected tabs and segments are bold, errors have an icon.
-- **Keyboard:** **Tab** reaches every control and shows a focus ring; a mouse click never leaves one behind.
+- **Keyboard:** **Tab** reaches every control and shows a focus ring; a mouse click never leaves one behind. A control's tooltip appears when you stop on it.
+  - **Avatar and skeleton:** arrow keys turn the view, **+** and **-** zoom, **Home** resets it. **Page Up** and **Page Down** move the avatar's view.
+  - **Desktop avatar window:** the same keys, plus **Ctrl+arrows** to move the window, **Ctrl++** and **Ctrl+-** to resize it, the menu key for its options and **Esc** to bring the avatar back.
+- **Screen readers:** every control, settings page and picture has a name. Errors, status messages and the camera starting or stopping are announced.
 - **Dropdowns:** scrolling a page never changes a dropdown it passes over.
 - **Long device names:** shortened with "…" in the closed dropdown, shown in full in the open list.
 
@@ -36,7 +46,7 @@ The window follows **Fluent 2**, the Windows 11 design language, built on Qt Wid
 
 Open a `.vrm` with **Open VRM…** (Avatar page) or drop one on the window; the last avatar reopens automatically. Use **Background…** for a solid colour, for example green to chroma-key the window in OBS.
 
-**Language** (Avatar page, under *App theme*): English, Português (Brasil), Español, Français or 日本語.
+**Language** (Avatar page): English, Português (Brasil), Español, Français or 日本語.
 - **Use Windows setting** (the default) picks the first of your Windows display languages the app has. Any Portuguese gets Brazilian Portuguese, and any other language gets English.
 - **When it takes effect:** a new choice applies after a restart, and the app offers to restart right away.
 - **What's translated:** every screen, message and tooltip, and Qt's own file and colour dialogs. The vowel calibration uses example words from each language.
@@ -53,15 +63,24 @@ Open a `.vrm` with **Open VRM…** (Avatar page) or drop one on the window; the 
 - **Settings:** switches for happy and sad, and a sensitivity slider from *big expressions only* to *small expressions too*. The Avatar page says whether the loaded avatar has happy and sad expressions (VRM 0.x `joy`/`sorrow`, VRM 1.0 `happy`/`sad`).
 - **Steadiness:** the scores are filtered without a speed term, so landmark noise can't open the filter. The mouth uses a faster filter than happy and sad, so it keeps up with speech.
 - If the blendshape model is missing, the older estimates from mesh geometry are used: mouth width for happy, and mouth opening and width for A/U/O.
-- **VMC output** sends `Joy` and `Sorrow` along with the vowels.
+- **While you talk** (microphone on), a smile or a sad mouth has to be a little clearer, because speech moves the corners of the mouth too.
+- **Eyes stay yours:** VRoid's happy face shuts the eyes. On VRoid models the app uses only its eyebrow and mouth parts; the smiling closed eyes appear when you close your own.
+- **VMC output** sends `Joy` and `Sorrow` along with the vowels. The receiving app applies the avatar's own `Joy`, which on VRoid models closes the eyes; switch happy off if that bothers you there.
 
 **Eyes** (*Follow my eyes* on the Avatar page, on by default) look where yours do.
-- **How it's measured:** where each iris sits between its eye corners, along the eye line and the face's up direction, in eye widths, averaged over both eyes. An eye about 29 mm wide and 12 mm in radius turns that into degrees, up to 30° sideways and 20° up or down. The angle is relative to the head, so turning your head while looking at the screen keeps the eyes on the viewer.
+- **How it's measured:** where each iris sits between its eye corners, along the eye line and the face's up direction, averaged over both eyes. Your iris is the ruler (irises are 11.7 mm wide in nearly everyone, eye widths vary), so small eyes turn as far as large ones. The range is up to 30° sideways and 20° up or down. The angle is relative to the head, so turning your head while looking at the screen keeps the eyes on the viewer.
 - **Your resting gaze** (looking at the screen) is learned in the first second of face tracking. Calibrate measures it again, so keep looking at the screen for a second after clicking it. Irises that naturally sit off-centre are fine.
-- **Fixations:** eyes don't drift like a pointer. Changes under 3° settle in slowly, so landmark noise becomes a slow drift rather than a jitter. A bigger change is an eye movement, and the eyes follow it closely until it lands.
-- **Blinks:** the closed lids hide the irises, so the gaze holds until the eyes open.
+- **Fixations:** eyes don't drift like a pointer. Changes under 3° settle in slowly, so landmark noise becomes a slow drift rather than a jitter. A bigger change, confirmed by the next frame, is an eye movement, and the eyes jump to it at once. How big it must be adapts to the measured noise.
+- **Blinks:** the closed lids hide the irises, so the gaze holds until the eyes open. While you wink, the open eye is followed. If the two eyes disagree, for example because of a reflection, the one closer to the last gaze is trusted.
 - **Idle animation:** without a tracked face, or with the switch off, the idle eye movements and eye contact take over again, with a short fade.
 - **Accuracy:** webcam gaze is rough. With a small face in the image (far from the camera, or a low-resolution camera), landmark noise makes the eyes wander a little. If that bothers you, switch it off.
+
+**Blinks** are measured against your own eyes, so small eyes don't look half shut:
+- **Open** is how far your eyes open in the first second of face tracking, followed slowly afterwards. **Calibrate** measures it again.
+- **Closed** starts at 45% of that and adapts to how deep your own blinks look to the camera.
+- **Talking and smiling** push the cheeks and lower lids up. A blink is the upper lid coming down, so the part of the narrowing that comes from the lower lid is left out, and brief squints don't change what counts as closed.
+- **Looking down** lowers the lids too. The app allows for that, so it doesn't read as closing.
+- ***I wear glasses*** (Avatar page, off by default) is for lens reflections and frames, which hide parts of the eyes. Blinks need less lid movement (closed starts at 60%), single-frame glitches are dropped, and the gaze is steadier. Winks have to be clearer, and blinks and eye movements arrive about one frame later. After changing it, look at the screen for a second.
 
 **Eyebrows** (Avatar page) follow yours: raise them or frown and the avatar does the same.
 - **How it's measured:** the height of each eyebrow above the line through the eye corners, along the face's own up direction, divided by the eye spacing. Head turns, distance to the camera, blinks and talking don't change it.
@@ -112,7 +131,7 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
     - Coming closer leans the avatar forward about the hips, up to 30°; moving back leans it back, up to 15°. 15 cm closer is about 13°. Moves under 1.5 cm are ignored.
     - The lean is split between the spine and chest. The head keeps looking where you look, and tracked arms where you point them. Arms resting on the lap stay there.
     - Without a face, the avatar eases back upright within about a second.
-  - The shoulders move on their own: a shrug raises both collarbones, a tilt raises one. Each shoulder's height is measured against your ears and compared with your resting height from the first second in Seated mode (**Calibrate** measures it again). Movements under 2 cm, such as noise or nodding, are ignored.
+  - The shoulders move on their own: a shrug raises both collarbones, a tilt raises one. Each shoulder's height is measured against your ears and compared with your resting height from the first second in Seated mode (**Calibrate** measures it again). Movements under 2 cm, such as noise or nodding, are ignored. The shoulders then hold still until yours clearly move (1.5 cm), because loose clothing such as a hoodie makes the tracked shoulders wander while you sit still. A real shrug shows within about half a second.
   - Arms are tracked even when the elbows are just outside the image.
   - The camera moves in front of the avatar and frames the torso, from just above the hips to the top of the head. The legs stay out of view.
   - Hand tracking is stronger:
@@ -123,6 +142,8 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
   - **Stop hand tracking / Start hand tracking** (the button next to *Seated* in the command bar, **Ctrl+H** from any of the app's windows, or *Track hands (seated)* in the avatar window's menu):
     - Stopped, the arms, wrists and fingers ease into a hands-on-lap pose and the hand models stop running. Useful while typing or eating.
     - The choice is remembered.
+    - The upper arms and forearms keep still whatever the camera sees, so a loose sweater can't make them jump. Your shoulders, lean, head and face are still tracked. The camera preview hides the arm lines while the arms aren't tracked.
+    - Switching off *Hands & fingers* on the Tracking page does the same while seated. (In Full body mode it stops only the hand models; the arms still follow you.)
     - The same lap pose is used whenever your arms leave the camera while seated.
 - The avatar stands up or sits down over about 0.4 s, the camera glides with it, and the choice is remembered. Standing tracking is unchanged.
 
@@ -201,7 +222,7 @@ The **Voice** page adds lip sync from your voice, on top of the camera:
 
 The app icon lives in `resources/`:
 - `app_icon.png` is the 512 px master.
-- `app_icon.ico` holds 9 sizes from 16 to 256 px, compiled into the `.exe` through `app_icon.rc`.
+- `app_icon.ico` holds 9 sizes from 16 to 256 px, compiled into the `.exe` through `app.rc.in`, which also holds its version details.
 - The 16, 32, 48 and 256 px PNGs are the window icon, set in `main.cpp`.
 
 To change the icon, regenerate these files from a new square image.
@@ -252,6 +273,35 @@ powershell -ExecutionPolicy Bypass -File native\tools\run.ps1
 ```
 Runs with Qt's DLLs on PATH.
 
+## Unit tests and coverage
+
+```powershell
+powershell -ExecutionPolicy Bypass -File native\tools\coverage.ps1
+```
+This builds the tests in `build-native-coverage\`, runs them all, and prints how many lines of `src\` they ran, file by file, next to the result of the last run. It fails when a test fails or when coverage is below 80%.
+
+- `-Open` opens the report in the browser. Each file unfolds to the lines that no test runs.
+- `-Minimum <percent>` changes the limit.
+- `-Only unit` leaves out the app's own checks (`--selftest` and others), `-Only app` runs nothing else.
+
+The report, a Cobertura file for other tools, and the history of results (`history.csv`) are in `build-native-coverage\coverage\`. The coverage tool comes with the Visual Studio Build Tools.
+
+The tests are in `tests\unit\`, one program per area, written with Qt Test:
+
+| Program | What it covers |
+|---|---|
+| `tst_avatar` | Reading glTF and VRM 0.x/1.0 files (broken ones too), posing, expressions, constraints, hair, drawing |
+| `tst_tracking` | Cropping, the neural networks on the pictures in `tests\data`, the tracking worker |
+| `tst_services` | VMC output, the Stream Deck channel, single start, log and crash reports, languages, microphone input |
+| `tst_widgets` | Theme (contrast, font, text size), the Appearance window, widgets, keyboard and screen reader support, camera preview, avatar view, desktop avatar window, vowel calibration |
+| `tst_mainwindow` | Every setting, a name for every control, nothing cut off with large text, opening avatars, camera frames, errors, restoring the settings |
+
+The solver's behaviour is checked by `--selftest`, which runs along with them.
+
+The tests never open your camera or microphone: pictures and sound are played into the app instead. Your settings, log and running app are left alone, and no window appears on the screen. Starting a real camera or microphone is therefore not covered; use `--probe-cameras` and `--probe-mics` for that.
+
+To add a test program, create `tests\unit\tst_<name>.cpp` and list it in `tests\unit\CMakeLists.txt`. `TestSupport.h` has the shared helpers, such as a complete little avatar (`testVrm()`) that a test can change or break.
+
 ## Distribution (standalone .exe)
 
 ```powershell
@@ -259,7 +309,9 @@ powershell -ExecutionPolicy Bypass -File native\tools\package.ps1
 ```
 This makes an optimised Release build in `build-native-release\` and installs it with `cmake --install`. It creates:
 - **`dist\VMagicAllBody\`**: a self-contained folder (about 230 MB). Double-click **`VMagicAllBody.exe`** to run it. Neither Qt nor Visual Studio is needed, and the folder can be moved or copied to another Windows 10/11 x64 PC.
-- **`dist\VMagicAllBody-<version>-win64.zip`**: the same folder zipped (about 110 MB) for sharing.
+- **`dist\VMagicAllBody-<version>-win64.zip`**: the same folder zipped (about 110 MB), for use without installing.
+- **`dist\VMagicAllBody-<version>-setup.exe`**: the installer, built by [Inno Setup 6](https://jrsoftware.org/isinfo.php) from `installer\VMagicAllBody.iss`. It installs for the current user, without an administrator, into `%LOCALAPPDATA%\Programs\VMagicAllBody`, and updates an older copy there. Without Inno Setup, this file is skipped with a warning.
+- **`dist\symbols\VMagicAllBody-<version>.pdb`**: debug symbols. Don't share them, but keep them for every release: they turn a crash report from that version into a call stack.
 - **`dist\VMagicAllBody\StreamDeck\VMagicAllBody.streamDeckPlugin`**: the Stream Deck plugin, ready to double-click.
 
 What goes into the folder:
@@ -267,7 +319,21 @@ What goes into the folder:
 - **Tracking:** ONNX Runtime and DirectML, plus the tracking models in `models\`.
 - **Microsoft Visual C++ runtime DLLs,** copied next to the exe, so no separate redistributable install is needed.
 
-**Check the package:** `tests\check_package.ps1` runs the packaged exe with only Windows on PATH. It checks the solver self-test, GPU inference (face expression scores included), avatar rendering, microphones, the main window opening and closing, the Stream Deck control channel answering while it runs, and the plugin file.
+**Check the package:** `tests\check_package.ps1` runs the packaged exe with only Windows on PATH. It checks the solver self-test, GPU inference (face expression scores included), avatar rendering, microphones, the main window opening and closing, the Stream Deck control channel answering while it runs, and the plugin file. It also checks that no terminal opens, that a second start hands over to the first, that the log and a crash report are written, and that the license texts are there. Close the app before running it.
+
+**Making a release:**
+1. Raise `VERSION` in `CMakeLists.txt`. The exe, the About section, the log, the zip and the installer all take it from there.
+2. Run `tools\coverage.ps1`. Then close the app and run `tools\package.ps1` and `tests\check_package.ps1`.
+3. Share the setup file, and keep the `.pdb`.
+
+The files aren't code-signed yet, so Windows SmartScreen warns the first people who download the installer.
+
+**Files on a user's PC:**
+- `%LOCALAPPDATA%\VMagicAllBody\logs\`: the log, up to 1 MB plus the previous one. It holds versions, warnings and the errors the app showed, and may include file paths.
+- `%LOCALAPPDATA%\VMagicAllBody\crashes\`: the last few crash reports (`.dmp`). Open one in Visual Studio with the matching `.pdb`.
+- `HKCU\Software\VMagicAllBody`: the settings. The uninstaller removes the logs and crash reports but keeps these.
+
+Nothing is sent anywhere. **Avatar page → About → Open log folder** opens the folder.
 
 The packaged app and the development build share the same saved settings: last avatar, camera, theme and so on.
 
@@ -291,6 +357,11 @@ The camera image goes through four stages:
      - Visibility hysteresis: a part needs the full threshold to start tracking, but only 60% of it to keep tracking.
      - Arms keep following the pose during brief visibility dips instead of freezing and jumping.
      - Short hand-model dropouts (up to 0.3 s) keep the last wrist and finger pose.
+     - Fast movements are never mistaken for glitches, so they don't stutter.
+     - Poses and faces missed for up to 0.3 s carry on from the last filtered values.
+     - Hips at the edge of the image don't switch on and off, and the avatar stays where it is when they come into view or leave it.
+     - Two easing stages between solved and shown pose, so 30 fps tracking doesn't judder at 60 fps.
+     - The seated lean holds still until you clearly move.
      - Low filter beta, so noise alone doesn't open the filter. The **Smoothing** slider still trades steadiness against delay.
 4. **Output:** `VmcSender` sends OSC bundles over UDP, and `SkeletonView` draws the preview.
 
@@ -323,7 +394,7 @@ The poses are:
 - `armsup`: the solver's pose with the left arm raised high and the right arm hanging (shoulder posture check)
 - `face` / `look`: the rest pose close up, with the eyes straight ahead or turned 25° left and 10° up (look-at check)
 - `browsup` / `browsdown`: the rest pose close up with the eyebrows fully raised / lowered
-- `happy` / `sad`: the rest pose close up with the avatar's happy / sad expression
+- `happy` / `happyshut` / `sad`: the rest pose close up with the avatar's happy expression, the same with your eyes closed, or the sad expression
 - `gaze`: the rest pose close up with the solver's tracked gaze for irises turned 15° to the side and 10° up
 - `swing`: runs 3 s of spring simulation and fails on non-finite transforms
 
@@ -342,11 +413,13 @@ The poses are:
 
   | | Flicks/min before → after | Shake before → after |
   |---|---|---|
-  | Wrist (hand) | 29 → 0 | 1.52 → 1.15 |
-  | Fingers | 10 → 0 | 1.73 → 1.40 |
-  | Forearm | 6 → 0 | 1.82 → 1.46 |
+  | Wrist (hand) | 29 → 0 | 1.52 → 1.13 |
+  | Fingers | 10 → 0 | 1.73 → 1.32 |
+  | Forearm | 6 → 0 | 1.82 → 1.26 |
 
-  Fast-motion lag is unchanged (16.7° → 16.4° on a 1.5 Hz arm swing).
+  Fast-motion lag is slightly higher (16.7° → 18.1° on a 1.5 Hz arm swing).
+
+  It also prints judder (how much the speed of an even movement jumps between rendered frames) and how much the seated upper body moves while the person sits still.
 - **Lip sync:**
   - Synthetic vowels (two pitches, 16 and 48 kHz) are recognised 20 of 20 times. Steady noise and typing-like clicks never count as speech.
   - English words from Windows' text-to-speech, in male and female voices:
@@ -358,13 +431,13 @@ The poses are:
   - With vowel calibration, each voice first saying "ah, ee, oo, eh, oh":
     - text-to-speech words: 7 of 10 right instead of 5 (male "spa" now 'a', female "bed" now 'e')
     - a synthetic voice far from the adult templates: 5 of 5 instead of 2
-- **Solver self-test:** `run.ps1 --selftest` runs 50 checks, synthetic poses, lip sync, idle animation, expressions, eye gaze, eyebrows and languages:
+- **Solver self-test:** `run.ps1 --selftest` runs 61 checks, synthetic poses, lip sync, idle animation, expressions, eye gaze, eyebrows and languages:
   - rest pose and mirroring
   - elbow and knee hinge
   - grounding
   - finger curl and head turn
-  - Seated mode: sitting pose, ignoring guessed hips, upright torso while you lean sideways and twist, leaning forward and back from the face's distance (head turns and nods ignored, head and resting arms kept), shoulder shrug and tilt, no sideways sway, arms following tracked hands, stopping and restarting hand tracking (hands on the lap), and switching back to full body
-  - glitch rejection, and a noise regression run of the jitter benchmark (no flicks, limited shake, in both modes)
+  - Seated mode: sitting pose, ignoring guessed hips, upright torso while you lean sideways and twist, leaning forward and back from the face's distance (head turns and nods ignored, head and resting arms kept), shoulder shrug and tilt, shoulders steady under loose clothing, no sideways sway, arms following tracked hands, stopping and restarting hand tracking (hands on the lap), untracked arms staying still while the shoulder and arm landmarks jump, and switching back to full body
+  - glitch rejection, and a noise regression run of the jitter benchmark (no flicks, limited shake, in both modes), sitting still, even movement, hips at the image edge and short dropouts
   - lip sync: vowel recognition, ignoring noise and typing, mixing camera and voice, and vowel calibration
   - idle animation:
     - auto blinks (not while tracked unless asked)
@@ -383,6 +456,11 @@ The poses are:
     - sideways and up, mirrored, relative to the head and to off-centre resting irises
     - held through blinks; back to the idle eye motion when the face is lost or the switch is off
     - steady under landmark noise
+    - small eyes: open, blink, wink, looking down and gaze
+    - 80 s of talking: the eyes stay open, and real blinks still close them
+    - a happy face doesn't close the avatar's eyes (on a small generated VRM), and talking isn't smiling
+    - glasses: shallow blinks close fully, reflections on one lens move neither the gaze nor the lids much
+    - speed of eye movements, and recovery when tracking starts with the eyes shut
   - eyebrows:
     - raise and frown against the resting height
     - still through head turns, blinks and an open mouth

@@ -1,0 +1,736 @@
+// The main window: every setting, opening avatars, the desktop window, and what it does with camera frames.
+// The real camera and microphone are never opened: frames and sound are played into the window instead.
+#include "TestSupport.h"
+
+#include "app/AppearanceDialog.h"
+#include "app/AvatarView.h"
+#include "app/AvatarWindow.h"
+#include "app/CameraPreview.h"
+#include "app/MainWindow.h"
+#include "app/SkeletonView.h"
+#include "app/Theme.h"
+#include "app/TrackingWorker.h"
+#include "app/VowelCalibrationDialog.h"
+#include "audio/MicrophoneInput.h"
+#include "output/VmcSender.h"
+
+#include <QAccessible>
+#include <QCheckBox>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileDialog>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QMimeData>
+#include <QNetworkDatagram>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSettings>
+#include <QShortcut>
+#include <QSignalSpy>
+#include <QSlider>
+#include <QSpinBox>
+#include <QStackedWidget>
+#include <QStatusBar>
+#include <QTabBar>
+#include <QUdpSocket>
+
+using namespace TestSupport;
+
+class MainWindowTest : public QObject
+{
+    Q_OBJECT
+
+public slots:
+    void openedUrl(const QUrl &url) { m_openedUrls << url; }
+
+private slots:
+    void initTestCase();
+    void init();
+    void cleanupTestCase();
+
+    void loadsTheModels();
+    void switchesAreSaved_data();
+    void switchesAreSaved();
+    void slidersAreSaved();
+    void trackingSwitchesReachTheSolver();
+    void bodyModeAndHands();
+    void shortcuts();
+    void settingsPages();
+    void themeAndLanguage();
+    void textSizeKeys();
+    void largeTextFits_data();
+    void largeTextFits();
+    void everyControlHasAName();
+    void aboutButtons();
+
+    void opensAvatars();
+    void describesAvatars();
+    void opensDroppedAvatars();
+    void picksFilesAndColours();
+    void popsTheAvatarOut();
+    void comesToTheFront();
+
+    void tracksCameraFrames();
+    void fixesUpsideDownCameras();
+    void correctsTheImage();
+    void showsErrorsUntilTheyAreGone();
+    void sendsVmc();
+    void movesTheMouthWithTheVoice();
+    void calibratesVowels();
+    void restoresTheSettings();
+
+private:
+    template <typename T>
+    T *withText(const QString &text) const
+    {
+        for (T *w : m_window->findChildren<T *>()) {
+            if (w->text() == text)
+                return w;
+        }
+        qFatal("no control \"%s\"", qPrintable(text));
+        std::abort(); // qFatal() does not return, but the compiler does not know
+    }
+    QString avatarFile(const char *name, const std::function<void(Glb &)> &change = {})
+    {
+        Glb glb = testVrm(false);
+        if (change)
+            change(glb);
+        return glb.save(m_dir, QString::fromLatin1(name));
+    }
+    void answerMessageBox(const QString &buttonText);
+
+    QTemporaryDir m_dir;
+    std::unique_ptr<MainWindow> m_window;
+    QList<QUrl> m_openedUrls;
+};
+
+void MainWindowTest::initTestCase()
+{
+    Theme::instance().install(*qApp);
+    QDesktopServices::setUrlHandler(QStringLiteral("file"), this, "openedUrl"); // instead of opening folders
+    m_window = std::make_unique<MainWindow>();
+    m_window->show();
+}
+
+void MainWindowTest::init()
+{
+    // Every test starts with the camera off, standing, without an avatar on the desktop.
+    m_window->stopCamera();
+    m_window->setBodyMode(BodyMode::FullBody);
+    m_window->bringAvatarBack();
+}
+
+void MainWindowTest::cleanupTestCase()
+{
+    m_window.reset();
+    QDesktopServices::unsetUrlHandler(QStringLiteral("file"));
+}
+
+void MainWindowTest::answerMessageBox(const QString &buttonText)
+{
+    whenShown<QMessageBox>([buttonText](QMessageBox *box) {
+        for (QAbstractButton *b : box->buttons()) {
+            if (b->text() == buttonText) {
+                b->click();
+                return;
+            }
+        }
+        box->reject();
+        QTest::qFail("no such button", __FILE__, __LINE__);
+    });
+}
+
+// ------------------------------------------------------------------ settings
+
+void MainWindowTest::loadsTheModels()
+{
+    QTRY_VERIFY_WITH_TIMEOUT(m_window->m_modelsReady, 60000);
+    QVERIFY(m_window->m_statusLabel->text().startsWith(QLatin1String("Models ready on ")));
+    QVERIFY(!m_window->m_errorBar->isVisible());
+    // The CPU instead of the graphics card.
+    m_window->m_deviceCombo->setCurrentIndex(1);
+    QVERIFY(!m_window->m_modelsReady);
+    QTRY_VERIFY_WITH_TIMEOUT(m_window->m_modelsReady, 60000);
+    QVERIFY(m_window->m_statusLabel->text().contains(QLatin1String("CPU")));
+}
+
+void MainWindowTest::switchesAreSaved_data()
+{
+    QTest::addColumn<QString>("label");
+    QTest::addColumn<QString>("key");
+    QTest::newRow("happy") << "Happy when you smile" << "face/happy";
+    QTest::newRow("sad") << "Sad when you look sad" << "face/sad";
+    QTest::newRow("eyes") << "Follow my eyes" << "face/eyes";
+    QTest::newRow("glasses") << "I wear glasses" << "face/glasses";
+    QTest::newRow("eyebrows") << "Track eyebrows" << "face/eyebrows";
+    QTest::newRow("auto-blink") << "Auto-blink when not tracked" << "idle/autoBlink";
+    QTest::newRow("breathing") << "Breathing" << "idle/breathing";
+}
+
+void MainWindowTest::switchesAreSaved()
+{
+    QFETCH(QString, label);
+    QFETCH(QString, key);
+    const std::map<QString, bool SolverOptions::*> options = {{"face/happy", &SolverOptions::happy}, {"face/sad", &SolverOptions::sad},
+                                                              {"face/eyes", &SolverOptions::eyes}, {"face/glasses", &SolverOptions::glasses},
+                                                              {"face/eyebrows", &SolverOptions::eyebrows}};
+    const std::map<QString, bool IdleOptions::*> idle = {{"idle/autoBlink", &IdleOptions::autoBlink}, {"idle/breathing", &IdleOptions::breathing}};
+    auto *toggle = withText<QCheckBox>(label);
+    const bool before = toggle->isChecked();
+    for (bool on : {!before, before}) {
+        toggle->click();
+        QCOMPARE(QSettings().value(key).toBool(), on);
+        if (options.contains(key))
+            QCOMPARE(m_window->m_solverOptions.*options.at(key), on);
+        else
+            QCOMPARE(m_window->m_idleOptions.*idle.at(key), on);
+    }
+}
+
+void MainWindowTest::slidersAreSaved()
+{
+    auto slider = [this](const char *name) {
+        for (QSlider *s : m_window->findChildren<QSlider *>()) {
+            if (s->accessibleName() == QLatin1String(name))
+                return s;
+        }
+        qFatal("no slider %s", name);
+        std::abort(); // qFatal() does not return, but the compiler does not know
+    };
+    slider("Expression sensitivity")->setValue(150);
+    QCOMPARE(QSettings().value(QStringLiteral("face/expressionStrength")).toInt(), 150);
+    QCOMPARE(m_window->m_solverOptions.expressionStrength, 1.5f);
+    slider("Eyebrow strength")->setValue(20);
+    QCOMPARE(QSettings().value(QStringLiteral("face/eyebrowStrength")).toInt(), 20);
+    QCOMPARE(m_window->m_solverOptions.eyebrowStrength, 0.2f);
+    m_window->m_micSensitivity->setValue(80);
+    QCOMPARE(QSettings().value(QStringLiteral("microphone/sensitivity")).toInt(), 80);
+    m_window->m_smoothingSlider->setValue(70);
+}
+
+void MainWindowTest::trackingSwitchesReachTheSolver()
+{
+    const std::vector<std::pair<QCheckBox *, bool SolverOptions::*>> switches = {
+        {m_window->m_mirrorCheck, &SolverOptions::mirror}, {m_window->m_handsCheck, &SolverOptions::hands}, {m_window->m_faceCheck, &SolverOptions::face},
+        {m_window->m_legsCheck, &SolverOptions::legs}, {m_window->m_moveRootCheck, &SolverOptions::moveRoot}, {m_window->m_groundCheck, &SolverOptions::ground}};
+    for (const auto &[toggle, field] : switches) {
+        QVERIFY(toggle->isChecked());
+        toggle->click();
+        QVERIFY(!(m_window->m_solverOptions.*field));
+        toggle->click();
+        QVERIFY(m_window->m_solverOptions.*field);
+    }
+}
+
+void MainWindowTest::bodyModeAndHands()
+{
+    QVERIFY(!m_window->m_seatedHandsButton->isVisibleTo(m_window.get()));
+    m_window->m_seatedButton->click();
+    QCOMPARE(m_window->m_solverOptions.bodyMode, BodyMode::Seated);
+    QVERIFY(QSettings().value(QStringLiteral("tracking/seated")).toBool());
+    QVERIFY(m_window->statusBar()->currentMessage().startsWith(QLatin1String("Seated")));
+    QVERIFY(!m_window->m_legsCheck->isEnabled()); // the legs are never tracked while seated
+    QVERIFY(m_window->m_leanCheck->isEnabled());
+    QVERIFY(m_window->m_seatedHandsButton->isVisibleTo(m_window.get()));
+    QCOMPARE(m_window->m_seatedHandsButton->text(), QStringLiteral("Stop hand tracking"));
+    m_window->m_seatedHandsButton->click();
+    QVERIFY(!m_window->m_solverOptions.seatedHands);
+    QCOMPARE(m_window->m_seatedHandsButton->text(), QStringLiteral("Start hand tracking"));
+    QVERIFY(!QSettings().value(QStringLiteral("tracking/seatedHands")).toBool());
+    m_window->m_seatedHandsButton->click();
+    m_window->m_fullBodyButton->click();
+    QCOMPARE(m_window->m_solverOptions.bodyMode, BodyMode::FullBody);
+    QVERIFY(m_window->m_legsCheck->isEnabled());
+}
+
+void MainWindowTest::shortcuts()
+{
+    auto press = [this](const char *keys) {
+        for (QShortcut *s : m_window->findChildren<QShortcut *>()) {
+            if (s->key() == QKeySequence(QLatin1String(keys)))
+                emit s->activated();
+        }
+    };
+    press("Ctrl+H");
+    QVERIFY(m_window->statusBar()->currentMessage().contains(QLatin1String("works in Seated mode")));
+    press("Ctrl+B");
+    QCOMPARE(m_window->m_solverOptions.bodyMode, BodyMode::Seated);
+    press("Ctrl+H");
+    QVERIFY(!m_window->m_seatedHands);
+    press("Ctrl+H");
+    QVERIFY(m_window->m_seatedHands);
+    press("Ctrl+B");
+    QCOMPARE(m_window->m_solverOptions.bodyMode, BodyMode::FullBody);
+    withText<QPushButton>(QStringLiteral("Calibrate"))->click();
+    QVERIFY(m_window->statusBar()->currentMessage().startsWith(QLatin1String("No face tracked")));
+}
+
+void MainWindowTest::settingsPages()
+{
+    auto *tabs = m_window->findChild<QTabBar *>();
+    QCOMPARE(tabs->count(), 5);
+    for (int i = tabs->count() - 1; i >= 0; --i) {
+        tabs->setCurrentIndex(i);
+        QCOMPARE(QSettings().value(QStringLiteral("ui/settingsPage")).toInt(), i);
+        QVERIFY(!m_window->grab().isNull());
+    }
+    // Buttons that do not fit side by side go below each other.
+    m_window->resize(m_window->minimumSizeHint());
+    QVERIFY(!m_window->grab().isNull());
+    m_window->resize(1320, 860);
+}
+
+void MainWindowTest::themeAndLanguage()
+{
+    auto comboWith = [this](const QString &entry) {
+        for (QComboBox *c : m_window->findChildren<QComboBox *>()) {
+            if (c->findText(entry) >= 0)
+                return c;
+        }
+        qFatal("no list with %s", qPrintable(entry));
+        std::abort(); // qFatal() does not return, but the compiler does not know
+    };
+    withText<QPushButton>(QStringLiteral("Appearance"))->click();
+    QVERIFY(m_window->m_appearance->isVisible());
+    QComboBox *theme = comboWith(QStringLiteral("Dark"));
+    theme->setCurrentText(QStringLiteral("Light"));
+    QVERIFY(!Theme::instance().tokens().dark);
+    theme->setCurrentText(QStringLiteral("Dark"));
+    QVERIFY(Theme::instance().tokens().dark);
+    m_window->m_appearance->close();
+    answerMessageBox(QStringLiteral("Later"));
+    comboWith(QStringLiteral("Español"))->setCurrentText(QStringLiteral("Español"));
+    QCOMPARE(QSettings().value(QStringLiteral("general/language")).toString(), QStringLiteral("es"));
+    QVERIFY(m_window->isVisible());
+    answerMessageBox(QStringLiteral("Later"));
+    comboWith(QStringLiteral("Español"))->setCurrentIndex(0);
+    QVERIFY(!QSettings().contains(QStringLiteral("general/language")));
+}
+
+void MainWindowTest::textSizeKeys()
+{
+    auto press = [this](const QKeySequence &keys) {
+        for (QShortcut *s : m_window->findChildren<QShortcut *>()) {
+            if (s->key() == keys)
+                emit s->activated();
+        }
+    };
+    Theme &theme = Theme::instance();
+    theme.setTextSizePreference(100);
+    press(QKeySequence(Qt::CTRL | Qt::Key_Plus));
+    press(QKeySequence(Qt::CTRL | Qt::Key_Equal));
+    QCOMPARE(theme.textSizePreference(), 125);
+    QCOMPARE(m_window->statusBar()->currentMessage(), QStringLiteral("Text size: 125%"));
+    press(QKeySequence(Qt::CTRL | Qt::Key_Minus));
+    QCOMPARE(theme.textSizePreference(), 110);
+    press(QKeySequence(Qt::CTRL | Qt::Key_0));
+    QCOMPARE(theme.textSizePreference(), 0);
+    press(QKeySequence(Qt::CTRL | Qt::Key_Comma));
+    QVERIFY(m_window->m_appearance->isVisible());
+    m_window->m_appearance->close();
+}
+
+void MainWindowTest::largeTextFits_data()
+{
+    QTest::addColumn<QString>("font");
+    QTest::addColumn<int>("size");
+    QTest::addColumn<QSize>("window");
+    QTest::newRow("usual") << QString() << 100 << QSize(1320, 860);
+    QTest::newRow("large") << QString() << 200 << QSize(1320, 860);
+    QTest::newRow("large and wide") << QStringLiteral("Verdana") << 200 << QSize(1320, 860);
+    QTest::newRow("large in a small window") << QString() << 200 << QSize(900, 700);
+}
+
+// No control is cut off at the edges of the bars or the settings pages.
+void MainWindowTest::largeTextFits()
+{
+    QFETCH(QString, font);
+    QFETCH(int, size);
+    QFETCH(QSize, window);
+    m_window->setBodyMode(BodyMode::Seated); // with the most buttons
+    Theme::instance().setFontPreference(font);
+    Theme::instance().setTextSizePreference(size);
+    m_window->resize(window);
+    auto *tabs = m_window->findChild<QTabBar *>();
+    for (int page = 0; page < tabs->count(); ++page) {
+        tabs->setCurrentIndex(page);
+        QTest::qWait(20);
+        for (QAbstractButton *b : m_window->findChildren<QAbstractButton *>()) {
+            if (!b->isVisible() || b->window() != m_window.get() || qobject_cast<QTabBar *>(b->parentWidget()))
+                continue;
+            QVERIFY2(b->width() >= b->minimumSizeHint().width(), qPrintable(b->text()));
+            QVERIFY2(b->parentWidget()->rect().contains(b->geometry()), qPrintable(b->text()));
+        }
+        for (QScrollArea *area : m_window->findChildren<QScrollArea *>()) {
+            if (area->isVisible())
+                QVERIFY2(area->widget()->width() <= area->viewport()->width(), qPrintable(area->accessibleName()));
+        }
+    }
+    Theme::instance().setFontPreference(QString());
+    Theme::instance().setTextSizePreference(0);
+    m_window->resize(1320, 860);
+}
+
+// Whatever the Tab key reaches says what it is to a screen reader.
+void MainWindowTest::everyControlHasAName()
+{
+    m_window->showAppearance();
+    int controls = 0;
+    for (const QWidget *widget : m_window->findChildren<QWidget *>()) {
+        // Parts of a control (the open list of a drop-down, the field in a number box) go by the control's name.
+        if (!(widget->focusPolicy() & Qt::TabFocus) || qobject_cast<const QComboBox *>(widget->parentWidget())
+            || qobject_cast<const QAbstractSpinBox *>(widget->parentWidget()) || widget->inherits("QComboBoxListView"))
+            continue;
+        const QAccessibleInterface *accessible = QAccessible::queryAccessibleInterface(const_cast<QWidget *>(widget));
+        QVERIFY(accessible);
+        QVERIFY2(!accessible->text(QAccessible::Name).isEmpty(), widget->metaObject()->className());
+        ++controls;
+    }
+    QVERIFY(controls > 40);
+    m_window->m_appearance->close();
+}
+
+void MainWindowTest::aboutButtons()
+{
+    withText<QLabel>(QStringLiteral("Version 9.8.7"));
+    m_openedUrls.clear();
+    withText<QPushButton>(QStringLiteral("Licenses"))->click();
+    withText<QPushButton>(QStringLiteral("Open log folder"))->click();
+    QCOMPARE(m_openedUrls.size(), 2);
+    QVERIFY(m_openedUrls[0].path().endsWith(QLatin1String("licenses/THIRD-PARTY-NOTICES.txt")));
+    QVERIFY(m_openedUrls[1].path().endsWith(QLatin1String("/VMagicAllBody")));
+}
+
+// ------------------------------------------------------------------ avatars
+
+void MainWindowTest::opensAvatars()
+{
+    QVERIFY(!m_window->openAvatar(m_dir.filePath(QStringLiteral("missing.vrm")), MainWindow::RememberAvatar::Yes));
+    QVERIFY(m_window->m_errorBar->isVisible());
+    QVERIFY(m_window->m_errorLabel->text().contains(QLatin1String("missing.vrm")));
+    QVERIFY(!QSettings().contains(QStringLiteral("avatar/lastPath")));
+    const QString path = avatarFile("one.vrm");
+    QVERIFY(m_window->openAvatar(path, MainWindow::RememberAvatar::No));
+    QVERIFY(!m_window->m_errorBar->isVisible());
+    QVERIFY(!QSettings().contains(QStringLiteral("avatar/lastPath")));
+    QVERIFY(m_window->openAvatar(path, MainWindow::RememberAvatar::Yes));
+    QCOMPARE(QSettings().value(QStringLiteral("avatar/lastPath")).toString(), path);
+    QCOMPARE(m_window->m_avatarLabel->text(), QStringLiteral("Test Avatar by Tester (VRM 1.0)"));
+    QCOMPARE(m_window->m_viewStack->currentWidget(), m_window->m_avatarView);
+    m_window->m_showSkeletonCheck->click();
+    QCOMPARE(m_window->m_viewStack->currentWidget(), m_window->m_skeletonView);
+    m_window->onTick();
+    m_window->m_showSkeletonCheck->click();
+    QCOMPARE(m_window->m_viewStack->currentWidget(), m_window->m_avatarView);
+}
+
+void MainWindowTest::describesAvatars()
+{
+    const QVariantList presets{"extensions", "VRMC_vrm", "expressions", "preset"};
+    auto without = [&](const QStringList &names) {
+        return [=](Glb &glb) {
+            for (const QString &name : names)
+                setJson(glb.json, presets + QVariantList{name}, QJsonObject());
+            setJson(glb.json, {"extensions", "VRMC_vrm", "expressions", "custom"}, QJsonObject());
+        };
+    };
+    m_window->openAvatar(avatarFile("full.vrm"), MainWindow::RememberAvatar::No);
+    QVERIFY(m_window->m_moodLabel->text().contains(QLatin1String("happy and sad expressions")));
+    QVERIFY(m_window->m_browLabel->text().contains(QLatin1String("Perfect Sync")));
+    m_window->openAvatar(avatarFile("nosad.vrm", without({"sad"})), MainWindow::RememberAvatar::No);
+    QVERIFY(m_window->m_moodLabel->text().contains(QLatin1String("no sad one")));
+    QVERIFY(m_window->m_browLabel->text().contains(QLatin1String("no eyebrow shapes")));
+    m_window->openAvatar(avatarFile("nohappy.vrm", without({"happy"})), MainWindow::RememberAvatar::No);
+    QVERIFY(m_window->m_moodLabel->text().contains(QLatin1String("no happy one")));
+    m_window->openAvatar(avatarFile("vroid.vrm", [&](Glb &glb) {
+        without({"happy", "sad"})(glb);
+        setJson(glb.json, {"meshes", 0, "extras", "targetNames", 0}, "Fcl_BRW_Angry");
+    }), MainWindow::RememberAvatar::No);
+    QVERIFY(m_window->m_moodLabel->text().contains(QLatin1String("no happy or sad")));
+    QVERIFY(m_window->m_browLabel->text().contains(QLatin1String("VRoid")));
+}
+
+void MainWindowTest::opensDroppedAvatars()
+{
+    const QString path = avatarFile("dropped.vrm");
+    auto offer = [this](const QList<QUrl> &urls) {
+        QMimeData data;
+        data.setUrls(urls);
+        QDragEnterEvent enter(QPoint(50, 50), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+        enter.ignore();
+        QApplication::sendEvent(m_window.get(), &enter);
+        if (enter.isAccepted()) {
+            QDropEvent drop(QPointF(50, 50), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(m_window.get(), &drop);
+        }
+        return enter.isAccepted();
+    };
+    QVERIFY(!offer({QUrl::fromLocalFile(QStringLiteral("C:/picture.png")), QUrl(QStringLiteral("https://example.com/a.vrm"))}));
+    QVERIFY(offer({QUrl::fromLocalFile(path)}));
+    QCOMPARE(m_window->m_avatarLabel->toolTip(), path);
+}
+
+void MainWindowTest::picksFilesAndColours()
+{
+    const QString path = avatarFile("picked.vrm");
+    whenShown<QFileDialog>([path](QFileDialog *dialog) {
+        dialog->selectFile(path);
+        dialog->findChild<QLineEdit *>(QStringLiteral("fileNameEdit"))->setText(QDir::toNativeSeparators(path));
+        QMetaObject::invokeMethod(dialog, "accept");
+    });
+    withText<QPushButton>(QStringLiteral("Open VRM…"))->click();
+    QCOMPARE(QFileInfo(m_window->m_avatarLabel->toolTip()), QFileInfo(path));
+    whenShown<QFileDialog>([](QFileDialog *dialog) { dialog->reject(); });
+    withText<QPushButton>(QStringLiteral("Open VRM…"))->click();
+    QCOMPARE(QFileInfo(m_window->m_avatarLabel->toolTip()), QFileInfo(path));
+
+    whenShown<QColorDialog>([](QColorDialog *dialog) {
+        dialog->setCurrentColor(QColor(0, 200, 0));
+        dialog->accept();
+    });
+    withText<QPushButton>(QStringLiteral("Background…"))->click();
+    QCOMPARE(m_window->m_avatarView->backgroundColor(), QColor(0, 200, 0));
+    QCOMPARE(QSettings().value(QStringLiteral("avatar/background")).value<QColor>(), QColor(0, 200, 0));
+    whenShown<QColorDialog>([](QColorDialog *dialog) { dialog->reject(); });
+    withText<QPushButton>(QStringLiteral("Background…"))->click();
+    QCOMPARE(m_window->m_avatarView->backgroundColor(), QColor(0, 200, 0));
+}
+
+void MainWindowTest::popsTheAvatarOut()
+{
+    m_window->openAvatar(avatarFile("out.vrm"), MainWindow::RememberAvatar::No);
+    m_window->m_popOutButton->click();
+    QVERIFY(m_window->m_avatarWindow->isVisible());
+    QVERIFY(m_window->m_avatarWindow->hasAvatar());
+    QVERIFY(!m_window->m_avatarView->hasAvatar());
+    QCOMPARE(m_window->m_viewStack->currentWidget(), m_window->m_poppedOutPage);
+    QCOMPARE(m_window->m_popOutButton->text(), QStringLiteral("Bring avatar back"));
+    m_window->onTick();
+    m_window->showAvatarOnDesktop(); // already there
+    // A new avatar goes where the old one is; choices from the window's menu reach the app.
+    m_window->openAvatar(avatarFile("out2.vrm"), MainWindow::RememberAvatar::No);
+    QVERIFY(m_window->m_avatarWindow->hasAvatar());
+    emit m_window->m_avatarWindow->bodyModeRequested(BodyMode::Seated);
+    QCOMPARE(m_window->m_solverOptions.bodyMode, BodyMode::Seated);
+    m_window->m_popOutButton->click();
+    QVERIFY(!m_window->m_avatarWindow->isVisible());
+    QVERIFY(m_window->m_avatarView->hasAvatar());
+    // If the desktop window cannot draw, the avatar comes back by itself.
+    m_window->showAvatarOnDesktop();
+    emit m_window->m_avatarWindow->renderFailed(QStringLiteral("no graphics"));
+    QVERIFY(m_window->m_avatarView->hasAvatar());
+    QVERIFY(m_window->m_errorLabel->text().contains(QLatin1String("no graphics")));
+    m_window->openAvatar(avatarFile("out.vrm"), MainWindow::RememberAvatar::No);
+    QVERIFY(!m_window->m_errorBar->isVisible());
+}
+
+void MainWindowTest::comesToTheFront()
+{
+    m_window->setWindowState(Qt::WindowMinimized);
+    m_window->bringToFront();
+    QVERIFY(!m_window->isMinimized());
+    QVERIFY(m_window->isVisible());
+}
+
+// ------------------------------------------------------------------ camera, output, voice
+
+void MainWindowTest::tracksCameraFrames()
+{
+    QImage picture(640, 360, QImage::Format_RGB888);
+    picture.fill(Qt::darkBlue);
+    const TrackingFrame person = standingPerson();
+    m_window->onFrameProcessed(picture, person); // the camera is off: too late
+    QCOMPARE(m_window->m_framesInWindow, 0);
+    m_window->setCameraState(MainWindow::CameraState::Starting);
+    QVERIFY(!m_window->m_startButton->isEnabled());
+    m_window->setCameraState(MainWindow::CameraState::Running);
+    QCOMPARE(m_window->m_startButton->text(), QStringLiteral("Stop camera"));
+    QVERIFY(!m_window->m_cameraCombo->isEnabled());
+    for (int i = 0; i < 40; ++i) {
+        m_window->onFrameProcessed(picture, person);
+        QTest::qWait(10);
+    }
+    QTRY_VERIFY(m_window->m_statusLabel->text().startsWith(QLatin1String("Tracking at ")));
+    QVERIFY(m_window->m_statusLabel->text().contains(QLatin1String("pose 10.0 ms")));
+    QCOMPARE(m_window->m_gateLabels[0]->accessibleName(), QStringLiteral("Torso: tracking"));
+    withText<QPushButton>(QStringLiteral("Calibrate"))->click();
+    QVERIFY(m_window->statusBar()->currentMessage().startsWith(QLatin1String("Calibrated")));
+
+    TrackingFrame broken = person;
+    broken.error = QStringLiteral("pose: out of memory");
+    m_window->onFrameProcessed(picture, broken);
+    QVERIFY(m_window->m_errorLabel->text().contains(QLatin1String("out of memory")));
+    m_window->onFrameProcessed(picture, person);
+    QVERIFY(!m_window->m_errorBar->isVisible());
+    // No more frames: the avatar goes back to rest.
+    QTRY_COMPARE_WITH_TIMEOUT(m_window->m_gateLabels[0]->accessibleName(), QStringLiteral("Torso: not tracking"), 10000);
+    m_window->m_startButton->click(); // stops it
+    QCOMPARE(m_window->m_cameraState, MainWindow::CameraState::Stopped);
+}
+
+void MainWindowTest::fixesUpsideDownCameras()
+{
+    const QImage picture(64, 36, QImage::Format_RGB888);
+    auto reset = [this] {
+        QSettings().remove(QStringLiteral("camera"));
+        m_window->loadImageCorrectionForCamera();
+        m_window->setCameraState(MainWindow::CameraState::Running);
+    };
+    auto play = [&](const TrackingFrame &frame, int times) {
+        for (int i = 0; i < times; ++i)
+            m_window->onFrameProcessed(picture, frame);
+    };
+    const TrackingFrame upright = standingPerson();
+    TrackingFrame upsideDown = upright;
+    turnUpsideDown(upsideDown);
+    TrackingFrame unsure = upsideDown;
+    unsure.pose->image[PoseIndex::LeftHip].visibility = 0.2f;
+    auto correction = [this] { return static_cast<ImageCorrection>(m_window->m_imageCorrectionCombo->currentData().toInt()); };
+
+    reset();
+    play(unsure, 40);
+    play(upsideDown, 14);
+    QCOMPARE(correction(), ImageCorrection::None);
+    play(upright, 1); // starts counting again
+    play(upsideDown, 14);
+    QCOMPARE(correction(), ImageCorrection::None);
+    play(upsideDown, 1);
+    QCOMPARE(correction(), ImageCorrection::FlipVertical);
+    // Once the image is known to be upright, someone doing a handstand is left alone.
+    reset();
+    QCOMPARE(correction(), ImageCorrection::None);
+    play(upright, 30);
+    play(upsideDown, 40);
+    QCOMPARE(correction(), ImageCorrection::None);
+}
+
+void MainWindowTest::correctsTheImage()
+{
+    m_window->m_imageCorrectionCombo->setCurrentIndex(1);
+    m_window->m_imageCorrectionCombo->setCurrentIndex(0);
+    m_window->m_imageCorrectionCombo->setCurrentIndex(1);
+    m_window->loadImageCorrectionForCamera(); // remembered for this camera
+    QCOMPARE(m_window->m_imageCorrectionCombo->currentIndex(), 1);
+    QVERIFY(!m_window->m_autoOrientationPending);
+    m_window->m_imageCorrectionCombo->setCurrentIndex(0);
+    m_window->refreshCameraList();
+    m_window->refreshMicrophoneList();
+}
+
+void MainWindowTest::showsErrorsUntilTheyAreGone()
+{
+    m_window->onModelLoadFailed(QStringLiteral("file is damaged"));
+    QCOMPARE(m_window->m_statusLabel->text(), QStringLiteral("Tracking models are not loaded."));
+    m_window->m_vmcHostEdit->setText(QStringLiteral("nonsense"));
+    m_window->applyVmcTarget();
+    QVERIFY(m_window->m_vmcHostEdit->property("invalid").toBool());
+    const QString both = m_window->m_errorLabel->text();
+    QVERIFY(both.contains(QLatin1String("file is damaged")) && both.contains(QLatin1String("nonsense")));
+    m_window->onModelsLoaded(QStringLiteral("CPU"));
+    QVERIFY(!m_window->m_errorLabel->text().contains(QLatin1String("damaged")));
+    QVERIFY(m_window->m_errorBar->isVisible());
+    m_window->m_vmcHostEdit->setText(QStringLiteral("127.0.0.1"));
+    m_window->applyVmcTarget();
+    QVERIFY(!m_window->m_errorBar->isVisible());
+    emit m_window->m_vmc->sendFailed(QStringLiteral("network is down"));
+    QVERIFY(m_window->m_errorLabel->text().contains(QLatin1String("network is down")));
+    emit m_window->m_vmc->sendRecovered();
+    emit m_window->m_mic->failed(QStringLiteral("unplugged"));
+    QCOMPARE(m_window->m_errorLabel->text(), QStringLiteral("Microphone: unplugged"));
+    m_window->applyMicrophone(); // it is switched off, so it cannot be a problem
+    QVERIFY(!m_window->m_errorBar->isVisible());
+}
+
+void MainWindowTest::sendsVmc()
+{
+    QUdpSocket receiver;
+    QVERIFY(receiver.bind(QHostAddress::LocalHost));
+    m_window->m_vmcPortSpin->setValue(receiver.localPort());
+    QTest::qWait(50);
+    QVERIFY(!receiver.hasPendingDatagrams()); // not switched on yet
+    m_window->m_vmcCheck->click();
+    QTRY_VERIFY(receiver.hasPendingDatagrams());
+    QVERIFY(receiver.receiveDatagram().data().contains("/VMC/Ext/"));
+    m_window->m_vmcCheck->click();
+    m_window->m_vmcPortSpin->setValue(VmcSender::kDefaultPort);
+}
+
+void MainWindowTest::movesTheMouthWithTheVoice()
+{
+    FakeMicrophone sound;
+    m_window->m_mic->startFrom(&sound, voiceFormat());
+    m_window->onTick();
+    QCOMPARE(m_window->m_micStateLabel->text(), QStringLiteral("○ Listening"));
+    for (int i = 0; i < 20; ++i) {
+        sound.play(rawBytes(vowel(750, 1250, 130, voiceFormat().sampleRate(), 0.05f)));
+        m_window->onTick();
+        QTest::qWait(5);
+    }
+    QCOMPARE(m_window->m_micStateLabel->text(), QStringLiteral("● Voice detected"));
+    QVERIFY(m_window->m_micMeter->value() > 20);
+    QVERIFY(m_window->m_solver.expressions().aa > 0.1f);
+    m_window->applyMicrophone(); // the switch is off
+    QCOMPARE(m_window->m_micStateLabel->text(), QStringLiteral("Off"));
+    QVERIFY(!m_window->m_mic->isRunning());
+}
+
+void MainWindowTest::calibratesVowels()
+{
+    auto *calibrate = withText<QPushButton>(QStringLiteral("Calibrate vowels…"));
+    calibrate->click(); // needs a microphone first
+    QVERIFY(m_window->statusBar()->currentMessage().contains(QLatin1String("pick your microphone first")));
+    FakeMicrophone silence;
+    m_window->m_mic->startFrom(&silence, voiceFormat());
+    whenShown<VowelCalibrationDialog>([this](VowelCalibrationDialog *dialog) {
+        new Singer(*m_window->m_mic, *dialog, false, dialog);
+        auto *hurry = new QTimer(dialog); // presses each button as soon as it can be
+        connect(hurry, &QTimer::timeout, dialog, [dialog] {
+            for (QPushButton *b : dialog->findChildren<QPushButton *>()) {
+                if (b->isEnabled() && (b->text() == QLatin1String("Start") || b->text() == QLatin1String("Use these vowels")))
+                    b->click();
+            }
+        });
+        hurry->start(10);
+        QTimer::singleShot(30000, dialog, &QDialog::reject); // rather fail than hang
+    });
+    calibrate->click();
+    QCOMPARE(m_window->m_micVowelsLabel->text(), QStringLiteral("Vowels: calibrated to your voice."));
+    QVERIFY(m_window->m_mic->analyzer().hasPersonalVowels());
+    QCOMPARE(QSettings().value(QStringLiteral("microphone/vowels")).toList().size(), VowelCount * VoiceAnalyzer::kGrid);
+    m_window->m_mic->stop();
+}
+
+void MainWindowTest::restoresTheSettings()
+{
+    // As left by the tests above, plus some more; then the app starts again.
+    const QString path = avatarFile("last.vrm");
+    QSettings().setValue(QStringLiteral("avatar/lastPath"), path);
+    QSettings().setValue(QStringLiteral("tracking/seated"), true);
+    QSettings().setValue(QStringLiteral("tracking/seatedHands"), false);
+    QSettings().setValue(QStringLiteral("face/glasses"), true);
+    QSettings().setValue(QStringLiteral("microphone/enabled"), false);
+    QSettings().setValue(QStringLiteral("microphone/sensitivity"), 33);
+    QVERIFY(QSettings().contains(QStringLiteral("microphone/vowels")));
+    m_window->close();
+    m_window = std::make_unique<MainWindow>();
+    m_window->show();
+    QCOMPARE(m_window->m_solverOptions.bodyMode, BodyMode::Seated);
+    QVERIFY(!m_window->m_solverOptions.seatedHands);
+    QVERIFY(m_window->m_solverOptions.glasses);
+    QCOMPARE(m_window->m_micSensitivity->value(), 33);
+    QVERIFY(m_window->m_mic->analyzer().hasPersonalVowels());
+    QTRY_VERIFY(m_window->m_avatarView->hasAvatar());
+    QCOMPARE(m_window->m_avatarLabel->toolTip(), path);
+    withText<QPushButton>(QStringLiteral("Use default vowels"))->click();
+    QVERIFY(!m_window->m_mic->analyzer().hasPersonalVowels());
+    QVERIFY(!QSettings().contains(QStringLiteral("microphone/vowels")));
+}
+
+VMAB_TEST_MAIN(MainWindowTest)
+#include "tst_mainwindow.moc"

@@ -45,7 +45,8 @@
 | **GPU inference** | Pose, hand, palm and face models run on ONNX Runtime with DirectML, about 8 ms per frame on an RX 7800 XT. The CPU is available as a fallback. |
 | **Desktop mascot** | **Pop out avatar** puts the avatar in a borderless, see-through, click-through window that OBS can capture with transparency. |
 | **Stream Deck** | A bundled plugin switches modes, toggles hand tracking and calibrates, even while OBS or a game has the focus. |
-| **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, full keyboard access, and five languages: English, Português (Brasil), Español, Français and 日本語. |
+| **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, and five languages: English, Português (Brasil), Español, Français and 日本語. |
+| **Accessible** | Any installed font, text up to 200%, a high-contrast look (or your Windows contrast theme), full keyboard access, and names and announcements for screen readers. |
 
 <p align="center">
   <img alt="Seated mode: the camera frames the avatar's torso from just above the hips to the top of the head" src="docs/screenshots/seated_torso_camera.png" width="420">
@@ -151,7 +152,9 @@ This makes an optimised Release build and produces:
 | Output | What it is |
 |---|---|
 | `dist\VMagicAllBody\` | A self-contained folder (about 230 MB). It runs on any Windows 10/11 x64 PC without Qt, Visual Studio or the VC++ redistributable. |
-| `dist\VMagicAllBody-<version>-win64.zip` | The same folder zipped (about 110 MB), for sharing. |
+| `dist\VMagicAllBody-<version>-setup.exe` | The installer (about 90 MB): Start menu entry, uninstaller, updates in place, no administrator needed. Building it needs [Inno Setup 6](https://jrsoftware.org/isinfo.php). |
+| `dist\VMagicAllBody-<version>-win64.zip` | The same folder zipped (about 110 MB), for use without installing. |
+| `dist\symbols\VMagicAllBody-<version>.pdb` | Not for sharing. Keep it for each release: it makes that version's crash reports readable. |
 | `dist\VMagicAllBody\StreamDeck\VMagicAllBody.streamDeckPlugin` | The Stream Deck plugin, ready to double-click. |
 
 ### Trying the web prototype
@@ -278,6 +281,7 @@ Pass these to `VMagicAllBody.exe`, or to `native\tools\run.ps1` during developme
 | `--avatar <file.vrm>` | Opens this avatar at start-up without remembering it |
 | `--pop-out` | Starts with the avatar in the desktop-mascot window |
 | `--language <en\|pt_BR\|es\|fr\|ja>` | Shows a language for this run only |
+| `--new-instance` | Opens another copy even if the app is already running. Normally a second start brings the running window forward. |
 | `--selftest` | Runs the solver self-test and exits |
 | `--jitter` | Runs the jitter benchmark (flicks per minute, shake, lag) and exits |
 | `--image <photo> [--frames N] [--seated] [--cpu]` | Tracks a still image and prints the landmarks as JSON |
@@ -285,15 +289,19 @@ Pass these to `VMagicAllBody.exe`, or to `native\tools\run.ps1` during developme
 | `--voice <file.wav> [--calibrate <vowels.wav>]` | Prints the speech and vowels found in a 16-bit WAV file |
 | `--probe-cameras` | Prints each camera's frame format and orientation |
 | `--probe-mics` | Opens each microphone for a second and prints its level. Nothing is recorded. |
+| `--crash-test` | Crashes on purpose, to check that a crash report is written |
+
+The app has no terminal window of its own. Options that print something use the terminal they were started from. PowerShell doesn't wait for windowed apps, so add `| Out-Host` to see the output in order (`run.ps1` does this).
 
 ## Testing and verification
 
 | Check | Command | What it covers |
 |---|---|---|
-| Solver self-test | `native\tools\run.ps1 --selftest` | 50 checks with synthetic poses: rest pose and mirroring, hinges, grounding, Seated mode, glitch rejection, lip sync, idle animation, expressions, gaze, eyebrows and translations |
+| Unit tests and coverage | `native\tools\coverage.ps1 [-Open]` | Builds and runs all unit tests and the app's own checks, then shows how much of the code they run, file by file. Fails if a test fails or coverage is below 80%. |
+| Solver self-test | `native\tools\run.ps1 --selftest` | 61 checks with synthetic poses: rest pose and mirroring, hinges, grounding, Seated mode, glitch rejection, lip sync, idle animation, expressions, gaze, eyebrows and translations |
 | Jitter benchmark | `native\tools\run.ps1 --jitter` | 30 s of motion through MediaPipe-like noise, glitches and dropouts |
 | Reference comparison | `native\tools\.venv\Scripts\python -I native\tests\compare_reference.py native\tests\data\pose.jpg` | This pipeline's landmarks against Google's official MediaPipe Tasks output. Needs a build and `mediapipe` installed in the venv. |
-| Package check | `native\tests\check_package.ps1` | Runs the packaged exe with only Windows on `PATH`: self-test, GPU inference, rendering, microphones, the main window and the Stream Deck channel |
+| Package check | `native\tests\check_package.ps1` | Runs the packaged exe with only Windows on `PATH`: self-test, GPU inference, rendering, microphones, the main window, the Stream Deck channel, single start, the log, crash reports and license texts. Close the app first. |
 | Pop-out window | `native\tests\check_avatar_window.ps1 -Vrm <file>` | Transparency and click-through |
 | OBS capture | `native\tests\check_obs_wgc.ps1 -Vrm <file>` | What OBS's *Windows 10 (1903 and up)* method sees |
 | Control API | `node native\tests\check_remote_control.mjs` | Commands, state broadcasts, errors and refusing web origins (app running) |
@@ -327,7 +335,7 @@ The details are in [native/README.md: Verification](native/README.md#verificatio
 
 ## Third-party components
 
-These are downloaded or generated by the build scripts and keep their own licenses:
+These are downloaded or generated by the build scripts and keep their own licenses. The texts ship in the package's `licenses\` folder, from [`native/licenses/`](native/licenses):
 
 - **[Qt 6](https://www.qt.io/)**: UI, camera, audio, networking and OpenGL. Used under the LGPL-3.0 or a commercial license.
 - **[ONNX Runtime](https://github.com/microsoft/onnxruntime)** with the DirectML execution provider, and **[DirectML](https://github.com/microsoft/DirectML)**, from Microsoft.

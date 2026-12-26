@@ -8,10 +8,10 @@ float sigmoid(float x)
 }
 
 bool runOnRoi(OnnxModel &model, const RgbView &image, const Roi &roi, int size, std::span<const int> outputIndices,
-              std::vector<float> &input, std::vector<std::vector<float>> &outputs, QString *error)
+              std::vector<float> &input, std::vector<std::vector<float>> &outputs, QString *error, int samples)
 {
     input.resize(static_cast<size_t>(size) * static_cast<size_t>(size) * 3);
-    cropToTensor(image, roi, size, TensorRange::ZeroToOne, input.data());
+    cropToTensor(image, roi, size, TensorRange::ZeroToOne, input.data(), samples);
     return model.run(input, outputIndices, outputs, error);
 }
 

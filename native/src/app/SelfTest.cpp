@@ -15,6 +15,7 @@
 #include <QFile>
 #include <QElapsedTimer>
 #include <QOffscreenSurface>
+#include <QTemporaryDir>
 #include <QTranslator>
 #include <QOpenGLContext>
 #include <QOpenGLExtraFunctions>
@@ -31,6 +32,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QtEndian>
 
 #include <cmath>
 #include <functional>
@@ -102,6 +104,8 @@ FaceResult buildFace(const QQuaternion &headRot, float scale = 1.0f)
     const std::map<int, QVector3D> canon = {
         {33, {-0.045f, 0.0f, 0.0f}}, {133, {-0.015f, 0.0f, 0.0f}}, {159, {-0.03f, 0.008f, 0.0f}}, {145, {-0.03f, -0.008f, 0.0f}},
         {263, {0.045f, 0.0f, 0.0f}}, {362, {0.015f, 0.0f, 0.0f}}, {386, {0.03f, 0.008f, 0.0f}}, {374, {0.03f, -0.008f, 0.0f}},
+        {160, {-0.036f, 0.008f, 0.0f}}, {144, {-0.036f, -0.008f, 0.0f}}, {158, {-0.024f, 0.008f, 0.0f}}, {153, {-0.024f, -0.008f, 0.0f}},
+        {387, {0.036f, 0.008f, 0.0f}}, {373, {0.036f, -0.008f, 0.0f}}, {385, {0.024f, 0.008f, 0.0f}}, {380, {0.024f, -0.008f, 0.0f}},
         {10, {0.0f, 0.09f, 0.0f}}, {152, {0.0f, -0.11f, 0.0f}}, {13, {0.0f, -0.06f, 0.0f}}, {14, {0.0f, -0.062f, 0.0f}},
         {61, {-0.025f, -0.06f, 0.0f}}, {291, {0.025f, -0.06f, 0.0f}}, {234, {-0.07f, 0.0f, -0.03f}}, {454, {0.07f, 0.0f, -0.03f}},
         // Eyebrows (upper and lower edge, outer to inner), about 2 cm above the eye corners.
@@ -115,12 +119,40 @@ FaceResult buildFace(const QQuaternion &headRot, float scale = 1.0f)
         {285, {0.014f, 0.015f, 0.006f}},
         // Iris centres, looking straight ahead (subject's right eye, then left).
         {468, {-0.03f, 0.0f, 0.0f}}, {473, {0.03f, 0.0f, 0.0f}},
+        // ...and their edges (sides, top, bottom): 12 mm across.
+        {469, {-0.0239f, 0.0f, 0.0f}}, {470, {-0.03f, 0.0061f, 0.0f}}, {471, {-0.0361f, 0.0f, 0.0f}}, {472, {-0.03f, -0.0061f, 0.0f}},
+        {474, {0.0361f, 0.0f, 0.0f}}, {475, {0.03f, 0.0061f, 0.0f}}, {476, {0.0239f, 0.0f, 0.0f}}, {477, {0.03f, -0.0061f, 0.0f}},
     };
     for (const auto &[i, c] : canon) {
         const QVector3D r = headRot.rotatedVector(c) * 1000.0f * scale; // metres -> pixels-ish
         f.points[static_cast<size_t>(i)] = QVector3D(640.0f + r.x(), 360.0f - r.y(), -r.z());
     }
     return f;
+}
+
+// Facing upper and lower lid points of the subject's right and left eye.
+constexpr std::array<std::array<std::pair<size_t, size_t>, 3>, 2> kLidPairs = {{{{{160, 144}, {159, 145}, {158, 153}}},
+                                                                                {{{387, 373}, {386, 374}, {385, 380}}}}};
+
+void shutEyes(FaceResult &f)
+{
+    for (const auto &eye : kLidPairs) {
+        for (const auto &[upper, lower] : eye)
+            f.points[upper] = f.points[lower];
+    }
+}
+
+// Upper lid height and lower lid depth from the eye-corner line, in eye widths (30 px here), both eyes.
+void setLids(FaceResult &f, float upperHeight, float lowerDepth)
+{
+    constexpr float kEyeWidthPx = 30.0f;
+    constexpr float kEyeLineY = 360.0f;
+    for (const auto &eye : kLidPairs) {
+        for (const auto &[upper, lower] : eye) {
+            f.points[upper].setY(kEyeLineY - upperHeight * kEyeWidthPx);
+            f.points[lower].setY(kEyeLineY + lowerDepth * kEyeWidthPx);
+        }
+    }
 }
 
 struct FrameOptions
@@ -370,6 +402,135 @@ JitterReport simulateJitter(BodyMode mode, float smoothing, float swingHz = 0.3f
     return {stats(forearm), stats(hand), stats(finger), stats(head)};
 }
 
+// Writes a minimal VRM 0.x: a hips bone, a one-triangle face with the named morph targets, and blend shape
+// groups (preset name -> morph target).
+bool writeTestVrm(const QString &path, const QStringList &morphs, const std::map<QString, QString> &presets)
+{
+    QJsonArray targets, names, groups;
+    for (const QString &name : morphs) {
+        targets.append(QJsonObject());
+        names.append(name);
+    }
+    for (const auto &[preset, morph] : presets) {
+        const QJsonObject bind{{"mesh", 0}, {"index", static_cast<int>(morphs.indexOf(morph))}, {"weight", 100}};
+        groups.append(QJsonObject{{"name", preset}, {"presetName", preset}, {"binds", QJsonArray{bind}}});
+    }
+    const QJsonObject primitive{{"attributes", QJsonObject{{"POSITION", 0}}}, {"targets", targets}};
+    const QJsonObject mesh{{"primitives", QJsonArray{primitive}}, {"extras", QJsonObject{{"targetNames", names}}}};
+    const QJsonObject hips{{"bone", "hips"}, {"node", 0}};
+    const QJsonObject vrm{{"humanoid", QJsonObject{{"humanBones", QJsonArray{hips}}}},
+                          {"blendShapeMaster", QJsonObject{{"blendShapeGroups", groups}}}};
+    constexpr int kPositionBytes = 3 * 3 * static_cast<int>(sizeof(float));
+    const QJsonObject root{{"asset", QJsonObject{{"version", "2.0"}}},
+                           {"buffers", QJsonArray{QJsonObject{{"byteLength", kPositionBytes}}}},
+                           {"bufferViews", QJsonArray{QJsonObject{{"buffer", 0}, {"byteLength", kPositionBytes}}}},
+                           {"accessors", QJsonArray{QJsonObject{{"bufferView", 0}, {"componentType", 5126}, {"count", 3}, {"type", "VEC3"}}}},
+                           {"meshes", QJsonArray{mesh}},
+                           {"nodes", QJsonArray{QJsonObject{{"mesh", 0}, {"translation", QJsonArray{0, 1, 0}}}}},
+                           {"extensions", QJsonObject{{"VRM", vrm}}}};
+    QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
+    json.append(QByteArray((4 - json.size() % 4) % 4, ' '));
+    QByteArray glb;
+    auto u32 = [&glb](quint32 v) {
+        const quint32 le = qToLittleEndian(v);
+        glb.append(reinterpret_cast<const char *>(&le), sizeof(le));
+    };
+    u32(0x46546C67u); // "glTF"
+    u32(2);
+    u32(static_cast<quint32>(12 + 8 + json.size() + 8 + kPositionBytes));
+    u32(static_cast<quint32>(json.size()));
+    u32(0x4E4F534Au); // "JSON"
+    glb.append(json);
+    u32(static_cast<quint32>(kPositionBytes));
+    u32(0x004E4942u); // "BIN"
+    glb.append(QByteArray(kPositionBytes, '\0'));
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(glb) == glb.size();
+}
+
+// How still the seated upper body is while the person sits still (mean degrees per second of movement).
+struct StillnessReport { float chest = 0.0f, shoulder = 0.0f, head = 0.0f; };
+
+StillnessReport simulateSittingStill(float smoothing)
+{
+    constexpr float kDt = 1.0f / 30.0f;
+    constexpr int kTicksPerFrame = 2;
+    constexpr int kWarmupFrames = 60;
+    constexpr int kFrames = 900;
+    constexpr float kPoseNoise = 0.010f;
+    constexpr float kFaceNoisePx = 0.75f;
+    std::mt19937 rng(17);
+    std::normal_distribution<float> gauss(0.0f, 1.0f);
+    HumanoidRig rig;
+    AvatarSolver solver(rig);
+    solver.setSmoothing(smoothing);
+    SolverOptions options;
+    options.mirror = false;
+    options.bodyMode = BodyMode::Seated;
+    options.seatedHands = false;
+    const TrackingFrame still = buildFrame(captureRest(), QQuaternion());
+    const std::array<Bone, 3> bones = {Bone::Chest, Bone::LeftShoulder, Bone::Head};
+    std::array<QQuaternion, 3> last{};
+    std::array<float, 3> path{};
+    for (int f = 0; f < kWarmupFrames + kFrames; ++f) {
+        TrackingFrame frame = still;
+        for (QVector3D &w : frame.pose->world)
+            w += QVector3D(gauss(rng), gauss(rng), 2.0f * gauss(rng)) * kPoseNoise;
+        for (QVector3D &pt : frame.face->points)
+            pt += QVector3D(gauss(rng), gauss(rng), 0.0f) * kFaceNoisePx;
+        solver.solve(&frame, kDt, options);
+        for (int k = 0; k < kTicksPerFrame; ++k) {
+            solver.tick(kDt / kTicksPerFrame);
+            for (size_t i = 0; i < bones.size(); ++i) {
+                const QQuaternion q = rig.worldRotation(bones[i]);
+                // From the vector part: acos of a dot product near 1 has a noise floor of its own.
+                if (f >= kWarmupFrames)
+                    path[i] += 2.0f * std::asin(std::min(1.0f, (last[i].conjugated() * q).vector().length())) * 180.0f / std::numbers::pi_v<float>;
+                last[i] = q;
+            }
+        }
+    }
+    constexpr float kSeconds = static_cast<float>(kFrames) * kDt;
+    return {path[0] / kSeconds, path[1] / kSeconds, path[2] / kSeconds};
+}
+
+// Judder: how much a bone's speed jumps from one rendered frame to the next while the person moves evenly
+// (an arm swinging without noise, camera at 30 fps, rendering at 60). 0 = perfectly even movement.
+float simulateJudder(float smoothing, float swingHz, float degrees)
+{
+    constexpr float kDt = 1.0f / 30.0f;
+    constexpr int kFrames = 300;
+    HumanoidRig rig;
+    AvatarSolver solver(rig);
+    solver.setSmoothing(smoothing);
+    SolverOptions options;
+    options.mirror = false;
+    const Positions rest = captureRest();
+    const QVector3D shoulder = rest.at(Bone::LeftUpperArm);
+    float previousSpeed = 0.0f, change = 0.0f, total = 0.0f;
+    QVector3D last;
+    for (int f = 0; f < kFrames; ++f) {
+        const float angle = degrees * std::sin(2.0f * std::numbers::pi_v<float> * swingHz * static_cast<float>(f) * kDt);
+        const QQuaternion q = QQuaternion::fromAxisAndAngle(QVector3D(0.0f, 0.0f, 1.0f), angle);
+        Positions p = rest;
+        p[Bone::LeftLowerArm] = rotateAbout(rest.at(Bone::LeftLowerArm), shoulder, q);
+        p[Bone::LeftHand] = rotateAbout(rest.at(Bone::LeftHand), shoulder, q);
+        TrackingFrame frame = buildFrame(p, QQuaternion());
+        solver.solve(&frame, kDt, options);
+        for (int k = 0; k < 2; ++k) {
+            solver.tick(kDt / 2.0f);
+            const QVector3D dir = rig.worldPosition(Bone::LeftLowerArm) - rig.worldPosition(Bone::LeftUpperArm);
+            const float speed = angleDeg(dir, last);
+            if (f > 60) {
+                change += std::abs(speed - previousSpeed);
+                total += speed;
+            }
+            previousSpeed = speed;
+            last = dir;
+        }
+    }
+    return total > 0.0f ? change / total : 0.0f;
+}
 
 } // namespace
 
@@ -626,6 +787,46 @@ int runSolverSelfTest(QTextStream &out)
               QStringLiteral("shrug L %1 R %2 deg, tilt L %3 R %4 deg, small move L %5 R %6 deg")
                   .arg(shrug[0], 0, 'f', 1).arg(shrug[1], 0, 'f', 1).arg(tilt[0], 0, 'f', 1).arg(tilt[1], 0, 'f', 1)
                   .arg(nod[0], 0, 'f', 1).arg(nod[1], 0, 'f', 1));
+
+        // Loose clothing: the tracked shoulders wander while the person sits still. Measured on a recording of
+        // someone in a hoodie: about 1 cm (standard deviation) of noise in every frame, here around shoulders
+        // held 3.5 cm above their calibrated height. The collarbones must stay practically still, and a real
+        // shrug on top of the noise must still come through promptly.
+        {
+            auto h = std::make_unique<Harness>();
+            SolverOptions o;
+            o.mirror = false;
+            o.bodyMode = BodyMode::Seated;
+            o.seatedHands = false;
+            std::mt19937 rng(7);
+            std::normal_distribution<float> noise(0.0f, 0.01f);
+            auto step = [&](float rise, bool noisy) {
+                const TrackingFrame f = raised(rise + (noisy ? noise(rng) : 0.0f), rise + (noisy ? noise(rng) : 0.0f));
+                h->solver.solve(&f, 1.0f / 30.0f, o);
+                h->solver.tick(1.0f / 30.0f);
+                return collarboneRise(h->rig, true);
+            };
+            for (int i = 0; i < 60; ++i) // resting shoulder height
+                step(0.0f, false);
+            float before = 0.0f;
+            for (int i = 0; i < 60; ++i)
+                before = step(0.035f, true);
+            float path = 0.0f;
+            constexpr int kSeconds = 20;
+            for (int i = 0; i < kSeconds * 30; ++i) {
+                const float now = step(0.035f, true);
+                path += std::abs(now - before);
+                before = now;
+            }
+            const float shake = path / static_cast<float>(kSeconds);
+            float shrugged = 0.0f;
+            for (int i = 0; i < 24; ++i) // 0.8 s
+                shrugged = step(0.095f, true);
+            check(QStringLiteral("  loose clothing: wandering shoulder landmarks leave the shoulders still, a shrug still shows"),
+                  shake < 1.5f && shrugged - before > 12.0f,
+                  QStringLiteral("shoulder movement while sitting still %1 deg/s; a 6 cm shrug raises it %2 deg within 0.8 s")
+                      .arg(shake, 0, 'f', 2).arg(shrugged - before, 0, 'f', 1));
+        }
 
         auto sway = [&](BodyMode mode) {
             Harness h;
@@ -934,6 +1135,61 @@ int runSolverSelfTest(QTextStream &out)
                   .arg((shoulder.y() - hand.y()) * 100.0f, 0, 'f', 0).arg((hand.y() - hips.y()) * 100.0f, 0, 'f', 0)
                   .arg((hand.z() - hips.z()) * 100.0f, 0, 'f', 0).arg(stoppedForearm, 0, 'f', 2)
                   .arg(restarted, 0, 'f', 3).arg(standingForearm, 0, 'f', 3));
+    }
+
+    // 19b. Seated with the arms untracked (hand tracking stopped, or "Hands & fingers" off): loose clothing
+    //      makes the shoulder, elbow and wrist landmarks jump around. The upper arms and forearms must keep
+    //      their resting direction in every frame, while the collarbones still follow a shrug.
+    {
+        struct Shaken { float arm = 0.0f; float collarbone = 0.0f; };
+        auto shake = [&](bool seatedHands, bool hands) {
+            auto h = std::make_unique<Harness>();
+            SolverOptions o;
+            o.mirror = false;
+            o.bodyMode = BodyMode::Seated;
+            o.seatedHands = seatedHands;
+            o.hands = hands;
+            auto step = [&](const TrackingFrame &f) {
+                h->solver.solve(&f, 1.0f / 30.0f, o);
+                h->solver.tick(1.0f / 30.0f);
+            };
+            const FrameOptions desk{0.1f, 0.0f, 1.0f};
+            const TrackingFrame calm = buildFrame(rest, std::nullopt, desk);
+            for (int i = 0; i < 90; ++i) // resting shoulder height, then settle
+                step(calm);
+            constexpr std::array<std::array<Bone, 2>, 4> kSegments = {{{Bone::LeftUpperArm, Bone::LeftLowerArm},
+                                                                       {Bone::LeftLowerArm, Bone::LeftHand},
+                                                                       {Bone::RightUpperArm, Bone::RightLowerArm},
+                                                                       {Bone::RightLowerArm, Bone::RightHand}}};
+            std::array<QVector3D, 4> arm0;
+            for (size_t k = 0; k < kSegments.size(); ++k)
+                arm0[k] = h->dir(kSegments[k][0], kSegments[k][1]);
+            const QVector3D collarbone0 = h->dir(Bone::LeftShoulder, Bone::LeftUpperArm);
+            Shaken worst;
+            for (int i = 0; i < 120; ++i) {
+                Positions p = rest;
+                const bool up = (i / 10) % 2 == 0; // shoulders jump up for a third of a second, then back
+                for (const bool left : {true, false}) {
+                    const int first = boneIndex(left ? Bone::LeftUpperArm : Bone::RightUpperArm);
+                    for (int b = first; b <= first + 2; ++b)
+                        p[static_cast<Bone>(b)] += QVector3D(0, up ? 0.08f : 0.0f, up ? 0.1f * static_cast<float>(b - first) : 0.0f);
+                }
+                step(buildFrame(p, std::nullopt, desk));
+                for (size_t k = 0; k < kSegments.size(); ++k)
+                    worst.arm = std::max(worst.arm, angleDeg(h->dir(kSegments[k][0], kSegments[k][1]), arm0[k]));
+                worst.collarbone = std::max(worst.collarbone, angleDeg(h->dir(Bone::LeftShoulder, Bone::LeftUpperArm), collarbone0));
+            }
+            return worst;
+        };
+        const Shaken stopped = shake(false, true);
+        const Shaken handsOff = shake(true, false);
+        const Shaken tracked = shake(true, true);
+        check(QStringLiteral("seated, arms untracked: jumping landmarks leave the arms still, shoulders still follow"),
+              stopped.arm < 2.0f && handsOff.arm < 2.0f && tracked.arm > 10.0f && stopped.collarbone > 10.0f
+                  && handsOff.collarbone > 10.0f,
+              QStringLiteral("arms moved: tracking stopped %1 deg, hands switched off %2 deg, tracked %3 deg; collarbone %4 deg")
+                  .arg(stopped.arm, 0, 'f', 2).arg(handsOff.arm, 0, 'f', 2).arg(tracked.arm, 0, 'f', 1)
+                  .arg(stopped.collarbone, 0, 'f', 1));
     }
 
     // 20. Idle animation (VMagicMirror-style), checked on the animator itself with a fixed seed.
@@ -1272,8 +1528,7 @@ int runSolverSelfTest(QTextStream &out)
             h->solver.solve(&lookLeft, 1.0f / 30.0f, o);
         h->solver.tick(10.0f);
         TrackingFrame blink = looking(QQuaternion(), -3.0f * px15, 4.0f);
-        blink.face->points[159] = blink.face->points[145];
-        blink.face->points[386] = blink.face->points[374];
+        shutEyes(*blink.face);
         for (int i = 0; i < 6; ++i) {
             h->solver.solve(&blink, 1.0f / 30.0f, o);
             h->solver.tick(1.0f / 30.0f);
@@ -1330,6 +1585,330 @@ int runSolverSelfTest(QTextStream &out)
                   .arg(noiseHalf, 0, 'f', 1).arg(movesHalf).arg(noiseFull, 0, 'f', 1).arg(movesFull));
     }
 
+    // 20e-2. Small eyes and glasses: blinks and gaze are measured against the user's own eyes.
+    {
+        // Lid opening (lid distance / eye width) and iris shift in px, per subject side: right, left.
+        struct Eyes { float openR, openL; QVector2D irisR, irisL; };
+        const float px15 = 30.0f * std::sin(15.0f * std::numbers::pi_v<float> / 180.0f) / 2.4f;
+        auto frameOf = [&](const Eyes &e) {
+            TrackingFrame f = buildFrame(rest, QQuaternion());
+            auto &p = f.face->points;
+            for (size_t s = 0; s < 2; ++s) {
+                const QVector3D half(0.0f, (s == 0 ? e.openR : e.openL) * 15.0f, 0.0f);
+                for (const auto &[upper, lower] : kLidPairs[s]) {
+                    const QVector3D centre = (p[upper] + p[lower]) * 0.5f;
+                    p[upper] = centre - half;
+                    p[lower] = centre + half;
+                }
+            }
+            for (size_t i = 0; i < 5; ++i) {
+                p[468 + i] += QVector3D(e.irisR.x(), e.irisR.y(), 0.0f);
+                p[473 + i] += QVector3D(e.irisL.x(), e.irisL.y(), 0.0f);
+            }
+            return f;
+        };
+        auto both = [](float open, QVector2D iris = {}) { return Eyes{open, open, iris, iris}; };
+        struct Run { Harness h; SolverOptions o; };
+        auto start = [&](float open, bool glasses) {
+            auto r = std::make_unique<Run>();
+            r->o.mirror = false;
+            r->o.glasses = glasses;
+            const TrackingFrame f = frameOf(both(open));
+            for (int i = 0; i < 60; ++i) {
+                r->h.solver.solve(&f, 1.0f / 30.0f, r->o);
+                r->h.solver.tick(1.0f / 30.0f);
+            }
+            return r;
+        };
+        auto show = [&](Run &r, const Eyes &e, int frames) {
+            const TrackingFrame f = frameOf(e);
+            for (int i = 0; i < frames; ++i) {
+                r.h.solver.solve(&f, 1.0f / 30.0f, r.o);
+                r.h.solver.tick(1.0f / 30.0f);
+            }
+            return r.h.solver.expressions();
+        };
+        constexpr float kSmall = 0.15f; // a small eye wide open: narrower than most half-shut eyes
+
+        // Open small eyes are open, their gaze is tracked, and they close, for a wink too.
+        auto small = start(kSmall, false);
+        const Expressions open = show(*small, both(kSmall), 15);
+        const Expressions look = show(*small, both(kSmall, {px15, 0.0f}), 15);
+        const Expressions down = show(*small, both(kSmall * 0.75f, {0.0f, px15}), 30); // the lids follow the eyes down
+        const Expressions shut = show(*small, both(kSmall * 0.4f), 15);
+        show(*small, both(kSmall), 15);
+        const Expressions wink = show(*small, Eyes{kSmall, kSmall * 0.4f, {}, {}}, 15);
+        check(QStringLiteral("eyes: small eyes read as open, blink, wink and keep their gaze"),
+              open.blinkLeft < 0.02f && std::abs(look.lookYaw - 15.0f) < 2.0f && down.blinkLeft < 0.15f && down.lookPitch < -11.0f
+                  && shut.blinkLeft > 0.95f && shut.blinkRight > 0.95f && wink.blinkLeft > 0.95f && wink.blinkRight < 0.05f,
+              QStringLiteral("open: closed %1; 15 deg sideways: %2 deg; looking down %3 deg: closed %4; shut: %5; left wink: L %6 R %7")
+                  .arg(open.blinkLeft, 0, 'f', 2).arg(look.lookYaw, 0, 'f', 1).arg(down.lookPitch, 0, 'f', 1).arg(down.blinkLeft, 0, 'f', 2)
+                  .arg(shut.blinkLeft, 0, 'f', 2).arg(wink.blinkLeft, 0, 'f', 2).arg(wink.blinkRight, 0, 'f', 2));
+
+        // Behind glasses the lids only seem to close to 65% of the open eye. The depth of the user's own
+        // blinks is learned, so that becomes a full blink; at once or nearly so with the glasses option.
+        auto blinks = [&](bool glasses, int count) {
+            auto r = start(0.2f, glasses);
+            float deepest = 0.0f;
+            for (int i = 0; i < count; ++i) {
+                deepest = 0.0f;
+                for (int k = 0; k < 5; ++k)
+                    deepest = std::max(deepest, show(*r, both(0.13f), 1).blinkLeft);
+                show(*r, both(0.2f), 30);
+            }
+            return deepest;
+        };
+        const float firstPlain = blinks(false, 1), firstGlasses = blinks(true, 1), laterGlasses = blinks(true, 6);
+        // A reflection on the left lens: that iris jumps about 12 px for 1-3 frames at a time and that eye
+        // seems half shut. The gaze and the lids stay put; then a real eye movement still comes through.
+        auto r = start(0.2f, true);
+        std::mt19937 rng(4);
+        float worstGaze = 0.0f, worstBlink = 0.0f;
+        for (int i = 0; i < 100; ++i) {
+            const bool right = (rng() & 1u) != 0u;
+            const Expressions glare = show(*r, Eyes{0.2f, 0.14f, {}, {right ? 12.0f : -12.0f, 5.0f}}, 1 + static_cast<int>(rng() % 3u));
+            const Expressions clear = show(*r, both(0.2f), 1 + static_cast<int>(rng() % 4u));
+            for (const Expressions &e : {glare, clear}) {
+                worstGaze = std::max(worstGaze, QVector2D(e.lookYaw, e.lookPitch).length());
+                worstBlink = std::max({worstBlink, e.blinkLeft, e.blinkRight});
+            }
+        }
+        const float after = show(*r, both(0.2f, {px15, 0.0f}), 15).lookYaw;
+        check(QStringLiteral("  eyes: with glasses, shallow blinks close fully and lens reflections do not move the eyes"),
+              firstGlasses > firstPlain && firstGlasses > 0.7f && laterGlasses > 0.95f && worstGaze < 4.0f && worstBlink < 0.5f
+                  && std::abs(after - 15.0f) < 2.0f,
+              QStringLiteral("shallow blink: %1 without the option, %2 with it, %3 after five more; reflections: gaze within %4 deg, "
+                             "lids up to %5; then 15 deg sideways: %6 deg")
+                  .arg(firstPlain, 0, 'f', 2).arg(firstGlasses, 0, 'f', 2).arg(laterGlasses, 0, 'f', 2).arg(worstGaze, 0, 'f', 1)
+                  .arg(worstBlink, 0, 'f', 2).arg(after, 0, 'f', 1));
+
+        // Speed: tracking frames until the avatar's eyes have made 80% of a 15-degree movement.
+        auto delay = [&](bool glasses) {
+            auto q = start(0.3f, glasses);
+            int frames = 0;
+            while (frames < 60 && show(*q, both(0.3f, {px15, 0.0f}), 1).lookYaw < 12.0f)
+                ++frames;
+            return frames + 1;
+        };
+        const int plainFrames = delay(false), glassesFrames = delay(true);
+        // Eyes shut when tracking starts, then opened: learned as open within a second or so.
+        auto late = start(0.08f, false);
+        const float opened = show(*late, both(0.3f), 45).blinkLeft;
+        const float shutAgain = show(*late, both(0.09f), 10).blinkLeft;
+        check(QStringLiteral("  eyes: eye movements arrive quickly; starting with the eyes shut corrects itself"),
+              plainFrames <= 5 && glassesFrames <= 7 && opened < 0.05f && shutAgain > 0.95f,
+              QStringLiteral("80% of 15 deg after %1 frames, %2 with glasses; opened: closed %3, shut again: %4")
+                  .arg(plainFrames).arg(glassesFrames).arg(opened, 0, 'f', 2).arg(shutAgain, 0, 'f', 2));
+    }
+
+    // 20e-3. Talking: the cheeks push the lower lids up with each syllable and the upper lids drop a little,
+    //        while the mouth corners pull back. None of that is a blink: the eyes stay open, before and after
+    //        minutes of it, while real blinks (the upper lid coming down) still close them fully.
+    for (bool glasses : {false, true}) {
+        constexpr float kUpper = 0.17f, kLower = 0.11f; // open eye, in eye widths
+        constexpr float kFrameSeconds = 1.0f / 30.0f;
+        auto h = std::make_unique<Harness>();
+        SolverOptions o;
+        o.mirror = false;
+        o.glasses = glasses;
+        std::mt19937 rng(23);
+        std::normal_distribution<float> noise(0.0f, 0.3f);
+        std::uniform_real_distribution<float> uni(0.0f, 1.0f);
+        auto step = [&](float upper, float lower, float smile) {
+            TrackingFrame f = buildFrame(rest, QQuaternion());
+            setLids(*f.face, upper, lower);
+            for (QVector3D &pt : f.face->points)
+                pt += QVector3D(noise(rng), noise(rng), 0.0f);
+            std::array<float, kFaceBlendshapeCount> scores{};
+            scores[FaceBlend::MouthSmileLeft] = scores[FaceBlend::MouthSmileRight] = smile;
+            f.face->blendshapes = scores;
+            h->solver.solve(&f, kFrameSeconds, o);
+            h->solver.tick(kFrameSeconds);
+            return h->solver.expressions();
+        };
+        for (int i = 0; i < 60; ++i)
+            step(kUpper, kLower, 0.0f);
+        VoiceState voice;
+        voice.speaking = true;
+        voice.level = 0.6f;
+        voice.vowels = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+        h->solver.setVoice(voice);
+        float worstOpen = 0.0f, sumOpen = 0.0f, shallowest = 1.0f;
+        int openFrames = 0;
+        for (int syllable = 0; syllable < 240; ++syllable) { // about 80 s
+            const int length = 6 + static_cast<int>(uni(rng) * 7.0f); // 0.2-0.4 s
+            const float squint = 0.6f + 0.4f * uni(rng);
+            for (int i = 0; i < length; ++i) {
+                const float push = squint * std::sin(std::numbers::pi_v<float> * (static_cast<float>(i) + 0.5f) / static_cast<float>(length));
+                const Expressions e = step(kUpper - 0.02f * push, kLower - 0.07f * push, 0.45f * push);
+                if (syllable % 10 != 0 || i >= 5) { // the first frames after a blink are still opening
+                    worstOpen = std::max({worstOpen, e.blinkLeft, e.blinkRight});
+                    sumOpen += 0.5f * (e.blinkLeft + e.blinkRight);
+                    ++openFrames;
+                }
+            }
+            if (syllable % 10 == 9) { // a real blink every 3 s or so
+                float deepest = 0.0f;
+                for (float upper : {0.06f, -0.06f, -0.07f, -0.05f, 0.07f})
+                    deepest = std::max(deepest, step(upper, kLower - 0.01f, 0.0f).blinkLeft);
+                shallowest = std::min(shallowest, deepest);
+            }
+        }
+        check(QStringLiteral("eyes: talking does not close them, real blinks still do%1").arg(glasses ? QStringLiteral(" (glasses)") : QString()),
+              worstOpen < 0.35f && sumOpen / static_cast<float>(openFrames) < 0.05f && shallowest > 0.85f,
+              QStringLiteral("80 s of speech: lids closed %1 on average, %2 at worst; shallowest of 24 blinks %3")
+                  .arg(sumOpen / static_cast<float>(openFrames), 0, 'f', 2).arg(worstOpen, 0, 'f', 2).arg(shallowest, 0, 'f', 2));
+    }
+
+    // 20e-4. On the avatar: VRoid's happy face shuts the eyes by itself. The happy expression must leave them
+    //        open until the user's own eyes close, and then close them exactly once; a model with a single
+    //        blink shape for both eyes follows a half-closed eye by half, not twice that.
+    {
+        const QTemporaryDir dir;
+        const QStringList vroid = {QStringLiteral("Fcl_ALL_Joy"), QStringLiteral("Fcl_BRW_Joy"), QStringLiteral("Fcl_EYE_Joy"),
+                                   QStringLiteral("Fcl_MTH_Joy"), QStringLiteral("Fcl_EYE_Close_L"), QStringLiteral("Fcl_EYE_Close_R")};
+        const QString full = dir.filePath(QStringLiteral("vroid.vrm"));
+        const QString plain = dir.filePath(QStringLiteral("plain.vrm"));
+        const bool written = writeTestVrm(full, vroid, {{QStringLiteral("joy"), vroid[0]}, {QStringLiteral("blink_l"), vroid[4]},
+                                                        {QStringLiteral("blink_r"), vroid[5]}})
+                             && writeTestVrm(plain, {QStringLiteral("Smile"), QStringLiteral("Blink")},
+                                             {{QStringLiteral("joy"), QStringLiteral("Smile")}, {QStringLiteral("blink"), QStringLiteral("Blink")}});
+        QString error;
+        const auto a = written ? VrmAvatar::load(full, &error) : nullptr;
+        const auto b = written ? VrmAvatar::load(plain, &error) : nullptr;
+        bool ok = false;
+        QString detail = QStringLiteral("cannot load the test models: ") + error;
+        if (a && b) {
+            const HumanoidRig rig;
+            Expressions e;
+            e.happy = 0.8f;
+            a->update(rig, e, 0.0f);
+            const std::vector<float> smiling = a->morphWeights(0);
+            e.blinkLeft = e.blinkRight = 1.0f;
+            a->update(rig, e, 0.0f);
+            const std::vector<float> shut = a->morphWeights(0);
+            e.blinkRight = 0.0f;
+            a->update(rig, e, 0.0f);
+            const std::vector<float> wink = a->morphWeights(0);
+            e.blinkLeft = e.blinkRight = 0.5f;
+            b->update(rig, e, 0.0f);
+            const std::vector<float> single = b->morphWeights(0);
+            auto near = [](float x, float y) { return std::abs(x - y) < 1.0e-3f; };
+            ok = near(smiling[0], 0.0f) && near(smiling[1], 0.8f) && near(smiling[2], 0.0f) && near(smiling[3], 0.8f)
+                 && near(shut[2] + shut[4], 1.0f) && near(shut[2] + shut[5], 1.0f) && near(wink[2], 0.0f) && near(wink[4], 1.0f)
+                 && near(wink[5], 0.0f) && near(single[0], 0.8f) && near(single[1], 0.5f);
+            detail = QStringLiteral("happy: lids %1, mouth %2; happy with eyes shut: lids %3; combined blink half closed: %4")
+                         .arg(smiling[0] + smiling[2], 0, 'f', 2).arg(smiling[3], 0, 'f', 2).arg(shut[2] + shut[4], 0, 'f', 2)
+                         .arg(single[1], 0, 'f', 2);
+        }
+        check(QStringLiteral("avatar: a happy face does not close the eyes"), ok, detail);
+    }
+
+    // 20e-5. Speech raises the smile score a little: with the voice heard that is not a happy face, while a
+    //        clear smile still is.
+    {
+        auto happyAt = [&](float smile, bool speaking) {
+            auto h = std::make_unique<Harness>();
+            SolverOptions o;
+            o.mirror = false;
+            VoiceState voice;
+            voice.speaking = speaking;
+            h->solver.setVoice(voice);
+            TrackingFrame f = buildFrame(rest, QQuaternion());
+            for (int i = 0; i < 90; ++i) {
+                std::array<float, kFaceBlendshapeCount> scores{};
+                scores[FaceBlend::MouthSmileLeft] = scores[FaceBlend::MouthSmileRight] = i < 45 ? 0.0f : smile;
+                f.face->blendshapes = scores;
+                h->solver.solve(&f, 1.0f / 30.0f, o);
+                h->solver.tick(1.0f / 30.0f);
+            }
+            return h->solver.expressions().happy;
+        };
+        const float speech = happyAt(0.38f, true), quiet = happyAt(0.38f, false), laughing = happyAt(0.9f, true);
+        check(QStringLiteral("expressions: talking is not smiling"), speech < 0.05f && quiet > 0.2f && laughing > 0.9f,
+              QStringLiteral("slight smile score: happy %1 while talking, %2 when quiet; clear smile while talking %3")
+                  .arg(speech, 0, 'f', 2).arg(quiet, 0, 'f', 2).arg(laughing, 0, 'f', 2));
+    }
+
+    // 20e-6. Steady body: sitting still leaves the upper body still, movement is even from frame to frame, and
+    //        the smoothing slider reaches the arms.
+    {
+        const StillnessReport still = simulateSittingStill(0.5f);
+        const float slow = simulateJudder(0.5f, 0.3f, 40.0f), fast = simulateJudder(0.5f, 1.2f, 40.0f);
+        const float responsive = simulateJitter(BodyMode::FullBody, 0.0f).forearm.extraMotion;
+        const float smooth = simulateJitter(BodyMode::FullBody, 1.0f).forearm.extraMotion;
+        check(QStringLiteral("body: still while sitting still, even movement, smoothing reaches the arms"),
+              still.chest < 0.2f && still.shoulder < 0.2f && still.head < 2.5f && slow < 0.32f && fast < 0.34f && smooth < responsive - 0.3f,
+              QStringLiteral("sitting still: chest %1, shoulder %2, head %3 deg/s; judder %4 slow, %5 fast; arm shake %6 responsive, %7 smooth")
+                  .arg(still.chest, 0, 'f', 2).arg(still.shoulder, 0, 'f', 2).arg(still.head, 0, 'f', 2).arg(slow, 0, 'f', 2)
+                  .arg(fast, 0, 'f', 2).arg(responsive, 0, 'f', 2).arg(smooth, 0, 'f', 2));
+    }
+
+    // 20e-7. Hips at the edge of the image (visibility hovering around the threshold) while the person stands
+    //        off-centre and leans: neither the root nor the torso jumps. A face and pose missed for a few
+    //        frames keep the head, the gaze and the arms where they were.
+    {
+        constexpr float kDt = 1.0f / 30.0f;
+        Harness h;
+        SolverOptions o;
+        o.mirror = false;
+        const QQuaternion tilt = QQuaternion::fromAxisAndAngle(fwd, 12.0f);
+        Positions leaning = rest;
+        for (auto &[bone, pos] : leaning) {
+            if (pos.y() > 0.05f)
+                pos = tilt.rotatedVector(pos);
+        }
+        const TrackingFrame centred = buildFrame(rest, QQuaternion());
+        for (int i = 0; i < 45; ++i) {
+            h.solver.solve(&centred, kDt, o);
+            h.solver.tick(kDt);
+        }
+        FrameOptions aside;
+        aside.imageShiftX = 0.1f;
+        float worstRoot = 0.0f, worstChest = 0.0f, reached = 0.0f;
+        QVector3D lastHips;
+        QQuaternion lastChest;
+        for (int i = 0; i < 240; ++i) {
+            TrackingFrame f = buildFrame(leaning, QQuaternion(), aside);
+            const float vis = i < 90 ? 1.0f : i % 7 < 4 ? 0.55f : 0.42f; // hovering
+            f.pose->image[PoseIndex::LeftHip].visibility = f.pose->image[PoseIndex::RightHip].visibility = i > 200 ? 0.1f : vis;
+            h.solver.solve(&f, kDt, o);
+            h.solver.tick(kDt);
+            const QQuaternion chest = h.rig.worldRotation(Bone::Chest);
+            if (i >= 90) {
+                worstRoot = std::max(worstRoot, std::abs(h.rig.hipsPosition().x() - lastHips.x()));
+                worstChest = std::max(worstChest, 2.0f * std::asin(std::min(1.0f, (lastChest.conjugated() * chest).vector().length()))
+                                                      * 180.0f / std::numbers::pi_v<float>);
+            }
+            lastHips = h.rig.hipsPosition();
+            lastChest = chest;
+            reached = lastHips.x();
+        }
+
+        Harness d;
+        const TrackingFrame turned = buildFrame(rest, QQuaternion::fromAxisAndAngle(up, 20.0f));
+        for (int i = 0; i < 60; ++i) {
+            d.solver.solve(i < 30 ? &centred : &turned, kDt, o);
+            d.solver.tick(kDt);
+        }
+        const QQuaternion before = d.rig.worldRotation(Bone::Head);
+        float dropout = 0.0f;
+        for (int i = 0; i < 12; ++i) {
+            TrackingFrame missed = turned;
+            if (i < 4) {
+                missed.face.reset();
+                missed.pose.reset();
+            }
+            d.solver.solve(&missed, kDt, o);
+            d.solver.tick(kDt);
+            dropout = std::max(dropout, angleDeg(before.rotatedVector(fwd), d.rig.worldRotation(Bone::Head).rotatedVector(fwd)));
+        }
+        check(QStringLiteral("body: hips at the image edge and short dropouts cause no jumps"),
+              worstRoot < 0.02f && worstChest < 2.0f && std::abs(reached) > 0.1f && dropout < 1.0f,
+              QStringLiteral("per frame at most %1 cm sideways and %2 deg of chest; %3 cm off-centre; head moved %4 deg in a dropout")
+                  .arg(worstRoot * 100.0f, 0, 'f', 1).arg(worstChest, 0, 'f', 1).arg(reached * 100.0f, 0, 'f', 0).arg(dropout, 0, 'f', 2));
+    }
+
     // 20f. Interface languages: Windows language names map onto the supported languages, and every
     //      translation is compiled in, loads, and translates the interface (Qt's own dialogs too).
     {
@@ -1366,8 +1945,7 @@ int runSolverSelfTest(QTextStream &out)
     //     and the tracked blink still comes through.
     {
         TrackingFrame frame = buildFrame(rest, QQuaternion::fromAxisAndAngle(up, 15.0f));
-        frame.face->points[159] = frame.face->points[145]; // both eyes shut
-        frame.face->points[386] = frame.face->points[374];
+        shutEyes(*frame.face);
         auto setUp = [&](Harness &h, bool idleOn) {
             IdleOptions o;
             if (idleOn)
@@ -1456,8 +2034,7 @@ int runSolverSelfTest(QTextStream &out)
         auto worst = [](const Expressions &e) { return std::max({e.browUpLeft, e.browUpRight, e.browDownLeft, e.browDownRight}); };
         const float turnedMove = worst(show(b, face(turned, 0.0f, 0.0f)));
         TrackingFrame shut = face(QQuaternion(), -2.0f, -2.0f);
-        shut.face->points[159] = shut.face->points[145];
-        shut.face->points[386] = shut.face->points[374];
+        shutEyes(*shut.face);
         const float blinkMove = worst(show(b, shut));
         TrackingFrame open = face(QQuaternion(), 0.0f, 0.0f);
         open.face->points[14] += QVector3D(0.0f, 30.0f, 0.0f);
@@ -1570,6 +2147,9 @@ int runRenderTest(const QString &vrmPath, const QString &outPath, const QString 
         expressions.browDownLeft = expressions.browDownRight = 1.0f;
     if (pose == QLatin1String("happy"))
         expressions.happy = 1.0f;
+    // "happyshut": the same with both eyes closed by the user.
+    if (pose == QLatin1String("happyshut"))
+        expressions.happy = expressions.blinkLeft = expressions.blinkRight = 1.0f;
     if (pose == QLatin1String("sad"))
         expressions.sad = 1.0f;
     if (pose == QLatin1String("gaze")) {
@@ -1706,7 +2286,7 @@ int runRenderTest(const QString &vrmPath, const QString &outPath, const QString 
                 view.yawDeg = 75.0f; // from the side, to see the lean
             renderer.render(avatarCamera(*avatar, pose == QLatin1String("seated") || pose == QLatin1String("look") || pose == QLatin1String("face")
                                                           || pose.startsWith(QLatin1String("brows")) || pose.startsWith(QLatin1String("lean"))
-                                                          || pose == QLatin1String("happy") || pose == QLatin1String("sad") || pose == QLatin1String("gaze") ? 1.0f : 0.0f,
+                                                          || pose.startsWith(QLatin1String("happy")) || pose == QLatin1String("sad") || pose == QLatin1String("gaze") ? 1.0f : 0.0f,
                                          view, QSize(kSize, kSize)));
             renderer.clearAvatar();
             const QImage image = fbo.toImage();
@@ -1865,6 +2445,14 @@ int runJitterBenchmark(QTextStream &out)
             row("head", r.head);
             const JitterReport fast = simulateJitter(mode, smoothing, 1.5f);
             out << QStringLiteral("  fast arm swing (1.5 Hz) lag %1 deg").arg(fast.forearm.lagDegrees, 0, 'f', 1) << "\n";
+            if (mode == BodyMode::Seated) {
+                const StillnessReport still = simulateSittingStill(smoothing);
+                out << QStringLiteral("  sitting still: chest moves %1, shoulder %2, head %3 deg/s\n")
+                           .arg(still.chest, 0, 'f', 2).arg(still.shoulder, 0, 'f', 2).arg(still.head, 0, 'f', 2);
+            } else {
+                out << QStringLiteral("  judder: slow arm swing %1, fast %2\n")
+                           .arg(simulateJudder(smoothing, 0.3f, 40.0f), 0, 'f', 3).arg(simulateJudder(smoothing, 1.2f, 40.0f), 0, 'f', 3);
+            }
         }
     }
     out.flush();

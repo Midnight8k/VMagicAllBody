@@ -26,6 +26,7 @@ protected:
     bool hitButton(const QPoint &pos) const override;
     void enterEvent(QEnterEvent *event) override;
     void leaveEvent(QEvent *event) override;
+    void changeEvent(QEvent *event) override;
 
 private:
     void animateTo(bool on);

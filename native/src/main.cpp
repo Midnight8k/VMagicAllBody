@@ -1,21 +1,61 @@
+#include "app/Diagnostics.h"
 #include "app/Language.h"
 #include "app/MainWindow.h"
 #include "app/SelfTest.h"
+#include "app/SingleInstance.h"
 #include "app/Theme.h"
 #include "tracking/TrackingPipeline.h"
 #include "tracking/TrackingTypes.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QFileInfo>
 #include <QIcon>
+#include <QJsonObject>
+#include <QMessageBox>
 #include <QSurfaceFormat>
 #include <QTimer>
 #include <QTextStream>
 
+#include <chrono>
 #include <cstdio>
+
+#include <io.h>
+#include <windows.h>
+
+namespace {
+
+using namespace std::chrono_literals;
+constexpr auto kOtherCopyPatience = 8s; // for a copy that is still starting or closing
+
+bool isOpen(std::FILE *stream)
+{
+    const int descriptor = _fileno(stream);
+    return descriptor >= 0 && GetFileType(reinterpret_cast<HANDLE>(_get_osfhandle(descriptor))) != FILE_TYPE_UNKNOWN;
+}
+
+// Windowed apps start without a terminal. When started from one with options (--selftest, --help…),
+// print there. Output that is piped or redirected already has somewhere to go and is left alone.
+void attachParentConsole()
+{
+    const bool outOpen = isOpen(stdout);
+    const bool errOpen = isOpen(stderr);
+    if ((outOpen && errOpen) || !AttachConsole(ATTACH_PARENT_PROCESS))
+        return;
+    std::FILE *reopened = nullptr;
+    if (!outOpen)
+        freopen_s(&reopened, "CONOUT$", "w", stdout);
+    if (!errOpen)
+        freopen_s(&reopened, "CONOUT$", "w", stderr);
+}
+
+} // namespace
 
 int main(int argc, char *argv[])
 {
+    if (argc > 1)
+        attachParentConsole();
+
     // The avatar renderer needs OpenGL 3.3 core; must be set before the application object exists.
     QSurfaceFormat format;
     format.setVersion(3, 3);
@@ -28,13 +68,13 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setOrganizationName(QStringLiteral("VMagicAllBody"));
     QApplication::setApplicationName(QStringLiteral("VMagicAllBody"));
-    QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+    QApplication::setApplicationVersion(QStringLiteral(VMAB_VERSION));
     // Every window (main, desktop avatar, dialogs) inherits this icon; Qt picks the closest size.
     QIcon icon;
     for (int size : {16, 32, 48, 256})
         icon.addFile(QStringLiteral(":/icons/app_icon_%1.png").arg(size), QSize(size, size));
     QApplication::setWindowIcon(icon);
-    // Fluent 2 look (light/dark follows Windows), see app/Theme.h.
+    // Fluent 2 look (light/dark follows Windows unless chosen in the app), see app/Theme.h.
     Theme::instance().install(app);
     qRegisterMetaType<TrackingFrame>();
 
@@ -74,7 +114,13 @@ int main(int argc, char *argv[])
                                             QStringLiteral("Show the interface in this language for this run only "
                                                            "(en, pt_BR, es, fr, ja); the saved choice is unchanged."),
                                             QStringLiteral("code"));
-    parser.addOptions({selfTest, jitter, imageTest, frames, seatedOption, cpu, probeCameras, probeMics, voiceFile, calibrateWav, renderVrm, renderOut, renderPose, avatarOption, popOutOption, languageOption});
+    const QCommandLineOption newInstance(QStringLiteral("new-instance"),
+                                         QStringLiteral("Open another copy even if the app is already running."));
+    const QCommandLineOption afterRestart(QStringLiteral("after-restart"),
+                                          QStringLiteral("Wait for the running copy to close, then start (used by Restart now)."));
+    const QCommandLineOption crashTest(QStringLiteral("crash-test"),
+                                       QStringLiteral("Crash on purpose, to check that a crash report is written."));
+    parser.addOptions({newInstance, afterRestart, crashTest, selfTest, jitter, imageTest, frames, seatedOption, cpu, probeCameras, probeMics, voiceFile, calibrateWav, renderVrm, renderOut, renderPose, avatarOption, popOutOption, languageOption});
     parser.process(app);
     installUiTranslators(app, resolveUiLanguage(parser.value(languageOption)));
 
@@ -102,8 +148,46 @@ int main(int argc, char *argv[])
                             TrackingPipeline::defaultModelDirectory(), parser.isSet(seatedOption), out);
     }
 
+    SingleInstance instance;
+    if (parser.isSet(newInstance) || parser.isSet(crashTest)) {
+        instance.joinOthers();
+    } else {
+        QJsonObject request;
+        if (parser.isSet(avatarOption))
+            request.insert(QStringLiteral("avatar"), QFileInfo(parser.value(avatarOption)).absoluteFilePath());
+        request.insert(QStringLiteral("popOut"), parser.isSet(popOutOption));
+        switch (instance.start(request, parser.isSet(afterRestart), kOtherCopyPatience)) {
+        case SingleInstance::Outcome::First:
+            break;
+        case SingleInstance::Outcome::HandedOver:
+            return 0;
+        case SingleInstance::Outcome::NoAnswer:
+            QMessageBox::warning(nullptr, QCoreApplication::translate("main", "VMagic All Body"),
+                                 QCoreApplication::translate("main", "VMagic All Body is already running but does not "
+                                                                     "respond. Close it in Task Manager, then try again."));
+            return 1;
+        }
+    }
+
+    Diagnostics::startLog();
+    Diagnostics::installCrashHandler();
+    if (parser.isSet(crashTest)) {
+        qInfo("Crashing on purpose (--crash-test)");
+        RaiseException(EXCEPTION_ACCESS_VIOLATION, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+    }
+
     MainWindow window;
     window.show();
+    QObject::connect(&instance, &SingleInstance::requested, &window, [&window](const QJsonObject &request) {
+        window.bringToFront();
+        const QString avatar = request.value(QStringLiteral("avatar")).toString();
+        if (!avatar.isEmpty())
+            window.openAvatar(avatar, MainWindow::RememberAvatar::No);
+        if (request.value(QStringLiteral("popOut")).toBool())
+            window.showAvatarOnDesktop();
+    });
+    if (!parser.isSet(newInstance))
+        instance.listen();
     if (parser.isSet(avatarOption))
         window.openAvatar(parser.value(avatarOption), MainWindow::RememberAvatar::No);
     if (parser.isSet(popOutOption)) // after any saved avatar has reopened (queued at start-up)
