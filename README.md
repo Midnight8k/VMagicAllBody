@@ -45,6 +45,7 @@
 | **GPU inference** | Pose, hand, palm and face models run on ONNX Runtime with DirectML, about 8 ms per frame on an RX 7800 XT. The CPU is available as a fallback. |
 | **Desktop mascot** | **Pop out avatar** puts the avatar in a borderless, see-through, click-through window that OBS can capture with transparency. |
 | **Stream Deck** | A bundled plugin switches modes, toggles hand tracking and calibrates, even while OBS or a game has the focus. |
+| **Extensions (early)** | Separate programs that read the live pose and use the app's controls, installed from one file after you approve what they may do. Moving the avatar comes later. |
 | **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, and five languages: English, Português (Brasil), Español, Français and 日本語. |
 | **Accessible** | Any installed font, text up to 200%, a high-contrast look (or your Windows contrast theme), full keyboard access, and names and announcements for screen readers. |
 
@@ -62,6 +63,7 @@ VMagicAllBody/
 │   │   ├── app/                  Windows, settings pages, theme, Stream Deck control server, self-test
 │   │   ├── tracking/             Pose, palm, hand and face models on ONNX Runtime + DirectML
 │   │   ├── solver/               Landmarks → humanoid rig: filtering, seated mode, idle animation
+│   │   ├── extensions/           Channel for extension programs and the Extensions page
 │   │   ├── avatar/               glTF/VRM loader, spring bones, MToon renderer (GLSL shaders)
 │   │   ├── audio/                Microphone input and the lip-sync voice analyser
 │   │   └── output/               VMC Protocol sender (OSC over UDP)
@@ -280,6 +282,8 @@ Pass these to `VMagicAllBody.exe`, or to `native\tools\run.ps1` during developme
 |---|---|
 | `--avatar <file.vrm>` | Opens this avatar at start-up without remembering it |
 | `--pop-out` | Starts with the avatar in the desktop-mascot window |
+| `--install-extension <file.vmabext>` | Asks whether to install this extension |
+| `--no-extensions` | Starts without running any extension, for troubleshooting |
 | `--language <en\|pt_BR\|es\|fr\|ja>` | Shows a language for this run only |
 | `--new-instance` | Opens another copy even if the app is already running. Normally a second start brings the running window forward. |
 | `--selftest` | Runs the solver self-test and exits |

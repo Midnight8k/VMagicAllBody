@@ -24,8 +24,12 @@ class MicrophoneInput;
 class QProgressBar;
 class AvatarWindow;
 class CameraPreview;
+class ExtensionManager;
+class ExtensionServer;
+class ExtensionsPage;
 class QCamera;
 class QStackedWidget;
+class QTabBar;
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -55,6 +59,10 @@ public:
     void showAvatarOnDesktop() { popOutAvatar(); }
     // Restores the window if it is minimised and puts it in front of the others.
     void bringToFront();
+    // Reads the installed extensions and, with `run`, starts them. Only the first copy of the app calls this.
+    void startExtensions(bool run);
+    // Shows what the extension package asks for, and installs it if the user agrees.
+    void installExtension(const QString &path);
 
 private slots:
     void startCamera();
@@ -135,6 +143,10 @@ private:
     QVideoSink *m_videoSink = nullptr;
     VmcSender *m_vmc = nullptr;
     RemoteControl *m_remote = nullptr;
+    ExtensionServer *m_extensions = nullptr;
+    ExtensionManager *m_extensionManager = nullptr;
+    ExtensionsPage *m_extensionsPage = nullptr;
+    QTabBar *m_settingsTabs = nullptr;
     std::shared_ptr<std::function<void(int)>> m_remoteListen; // retries listening while the port is busy
     MicrophoneInput *m_mic = nullptr;
     QCheckBox *m_micCheck = nullptr;

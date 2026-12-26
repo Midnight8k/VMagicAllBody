@@ -166,6 +166,16 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
 - **Source:** `streamdeck/com.vmagicallbody.control.sdPlugin/` (plain HTML/JavaScript, no build step). `tools/make_streamdeck_icons.py` draws its key images.
 - **More:** [streamdeck/README.md](streamdeck/README.md) explains how the plugin works, how to develop and debug it, how to add a key, and how to troubleshoot it.
 
+**Extensions** (the last settings page) are separate programs that work with the app. An extension can read the live pose and expressions, and use the app's body mode, hand tracking and calibrate controls. Letting extensions move the avatar comes later; [the design](../docs/extensions-design.md) describes the whole plan and the protocol.
+- **Install one:** choose **Install extension…**, drop the `.vmabext` file on the window, or double-click it (with the installed app). The app shows who made it and what it asks for, and installs nothing until you agree.
+- **Use it:** each extension has a switch, a status and, under **Details**, its own settings, its permissions, its log and **Remove…**.
+- **Update it:** install the newer file. The question names both versions and points out new permissions. Settings are kept.
+- **Not sandboxed:** permissions limit what the app hands over, not what the program can do on the PC. Install only extensions you trust.
+- **If one misbehaves:** a program that exits is started again up to three times, and one that hangs is ended. Nothing keeps running after the app closes, even if the app crashes. `--no-extensions` starts the app without running any.
+- **Where the app listens:** on `127.0.0.1` and a free port, and only once there is an extension to run. Web pages are always refused.
+- **For developers:** turn on **Developer tools** and choose **Load folder…** to run an extension from its own folder (example manifest: `tests/data/extension-check/`). To run its program yourself, in a debugger for example, switch the extension off and use **Copy connection details**. Loaded folders last until the app closes.
+- **Source:** `src/extensions/`.
+
 **Pop out avatar** (command bar) moves the avatar into a borderless, see-through window on your desktop (a "desktop mascot"). Clicks on empty areas go through to the windows behind it.
 - **Move it:** drag the avatar.
 - **View:** scroll to zoom, Ctrl+scroll to resize the window, Shift+scroll to turn the avatar, double-click to reset.
@@ -293,6 +303,8 @@ The tests are in `tests\unit\`, one program per area, written with Qt Test:
 | `tst_avatar` | Reading glTF and VRM 0.x/1.0 files (broken ones too), posing, expressions, constraints, hair, drawing |
 | `tst_tracking` | Cropping, the neural networks on the pictures in `tests\data`, the tracking worker |
 | `tst_services` | VMC output, the Stream Deck channel, single start, log and crash reports, languages, microphone input |
+| `tst_extensions` | Extension manifests, tokens, permissions, commands, poses and their rate, message limits, slow programs |
+| `tst_extension_install` | Extension packages (hostile ones too), installing, updating and removing, programs that exit, hang or leave others behind, the Extensions page |
 | `tst_widgets` | Theme (contrast, font, text size), the Appearance window, widgets, keyboard and screen reader support, camera preview, avatar view, desktop avatar window, vowel calibration |
 | `tst_mainwindow` | Every setting, a name for every control, nothing cut off with large text, opening avatars, camera frames, errors, restoring the settings |
 
@@ -331,7 +343,8 @@ The files aren't code-signed yet, so Windows SmartScreen warns the first people 
 **Files on a user's PC:**
 - `%LOCALAPPDATA%\VMagicAllBody\logs\`: the log, up to 1 MB plus the previous one. It holds versions, warnings and the errors the app showed, and may include file paths.
 - `%LOCALAPPDATA%\VMagicAllBody\crashes\`: the last few crash reports (`.dmp`). Open one in Visual Studio with the matching `.pdb`.
-- `HKCU\Software\VMagicAllBody`: the settings. The uninstaller removes the logs and crash reports but keeps these.
+- `%LOCALAPPDATA%\VMagicAllBody\extensions\`: the installed extensions, with their output in `logs\extensions\` and the files they save in `extension-data\`.
+- `HKCU\Software\VMagicAllBody`: the settings. The uninstaller removes the logs, crash reports and extensions but keeps these and `extension-data\`.
 
 Nothing is sent anywhere. **Avatar page → About → Open log folder** opens the folder.
 
@@ -468,6 +481,7 @@ The poses are:
   - languages: Windows language names map onto the supported languages, and every translation is compiled in, loads and translates (Qt's dialogs too)
     - each side, mirroring, strength and the switch
 - **Stream Deck:** with the app running, `node tests/check_remote_control.mjs` checks the control channel. That covers commands, state updates to every client, errors, and refusing website origins. `node tests/check_streamdeck_plugin.mjs` runs the plugin's own code against a fake Stream Deck and the app: key states, presses, and calibrate. Add `offline` with the app closed to check the alerts. Both leave the app's settings as they found them and need Node.js 22 or newer.
+- **Extensions:** `node tests/check_extensions.mjs` acts as an extension's program against the running app: refused web pages and tokens, permissions, 60 and 10 poses a second, and commands. The top of the file says how to connect it.
 - **Pipeline vs Google reference:** `tests/compare_reference.py tests/data/<image>` compares this pipeline's landmarks with the official MediaPipe Tasks output.
   - `pose.jpg`: median error 2.6% of torso length.
   - `portrait.jpg`: face mesh median error 0.7% of eye distance (the older 468-point model was 3.5%). Blendshape scores differ from Google's by 0.014 on average.

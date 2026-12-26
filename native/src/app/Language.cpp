@@ -40,6 +40,8 @@ QString matchLocale(QString name)
     return supported(language) ? language : QString();
 }
 
+QString g_currentLanguage = QStringLiteral("en");
+
 } // namespace
 
 std::span<const UiLanguage> uiLanguages()
@@ -74,8 +76,14 @@ QString resolveUiLanguage(const QString &override)
     return QStringLiteral("en");
 }
 
+QString currentUiLanguage()
+{
+    return g_currentLanguage;
+}
+
 void installUiTranslators(QCoreApplication &app, const QString &code)
 {
+    g_currentLanguage = supported(code) ? code : QStringLiteral("en");
     if (code == QLatin1String("en") || !supported(code))
         return;
     QLocale::setDefault(QLocale(code));

@@ -120,7 +120,11 @@ int main(int argc, char *argv[])
                                           QStringLiteral("Wait for the running copy to close, then start (used by Restart now)."));
     const QCommandLineOption crashTest(QStringLiteral("crash-test"),
                                        QStringLiteral("Crash on purpose, to check that a crash report is written."));
-    parser.addOptions({newInstance, afterRestart, crashTest, selfTest, jitter, imageTest, frames, seatedOption, cpu, probeCameras, probeMics, voiceFile, calibrateWav, renderVrm, renderOut, renderPose, avatarOption, popOutOption, languageOption});
+    const QCommandLineOption installOption(QStringLiteral("install-extension"),
+                                           QStringLiteral("Ask whether to install this extension (.vmabext)."), QStringLiteral("file"));
+    const QCommandLineOption noExtensions(QStringLiteral("no-extensions"),
+                                          QStringLiteral("Start without running any extension, for troubleshooting."));
+    parser.addOptions({newInstance, installOption, noExtensions, afterRestart, crashTest, selfTest, jitter, imageTest, frames, seatedOption, cpu, probeCameras, probeMics, voiceFile, calibrateWav, renderVrm, renderOut, renderPose, avatarOption, popOutOption, languageOption});
     parser.process(app);
     installUiTranslators(app, resolveUiLanguage(parser.value(languageOption)));
 
@@ -155,6 +159,8 @@ int main(int argc, char *argv[])
         QJsonObject request;
         if (parser.isSet(avatarOption))
             request.insert(QStringLiteral("avatar"), QFileInfo(parser.value(avatarOption)).absoluteFilePath());
+        if (parser.isSet(installOption))
+            request.insert(QStringLiteral("installExtension"), QFileInfo(parser.value(installOption)).absoluteFilePath());
         request.insert(QStringLiteral("popOut"), parser.isSet(popOutOption));
         switch (instance.start(request, parser.isSet(afterRestart), kOtherCopyPatience)) {
         case SingleInstance::Outcome::First:
@@ -185,9 +191,16 @@ int main(int argc, char *argv[])
             window.openAvatar(avatar, MainWindow::RememberAvatar::No);
         if (request.value(QStringLiteral("popOut")).toBool())
             window.showAvatarOnDesktop();
+        const QString extension = request.value(QStringLiteral("installExtension")).toString();
+        if (!extension.isEmpty()) // queued: the answer to the other copy must not wait for the user's
+            QTimer::singleShot(0, &window, [&window, extension] { window.installExtension(extension); });
     });
-    if (!parser.isSet(newInstance))
+    if (!parser.isSet(newInstance)) {
         instance.listen();
+        window.startExtensions(!parser.isSet(noExtensions)); // a second copy would run each of them twice
+    }
+    if (parser.isSet(installOption))
+        QTimer::singleShot(0, &window, [&] { window.installExtension(parser.value(installOption)); });
     if (parser.isSet(avatarOption))
         window.openAvatar(parser.value(avatarOption), MainWindow::RememberAvatar::No);
     if (parser.isSet(popOutOption)) // after any saved avatar has reopened (queued at start-up)

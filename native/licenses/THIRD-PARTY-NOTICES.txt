@@ -31,6 +31,11 @@ DirectML 1.15.4
   License: Microsoft Software License Terms (DirectML-LICENSE.txt,
   DirectML-ThirdPartyNotices.txt).
 
+miniz 3.1.2
+  Copyright 2013-2014 RAD Game Tools and Valve Software.
+  Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC.
+  License: MIT (miniz-LICENSE.txt). https://github.com/richgel999/miniz
+
 MediaPipe models (pose, hand, palm, face mesh and face blendshapes)
   Copyright The MediaPipe Authors.
   License: Apache License 2.0 (Apache-2.0.txt).

@@ -158,6 +158,269 @@
         </message>
     </context>
     <context>
+        <name>ExtensionsPage</name>
+        <message>
+            <source>Developer tools</source>
+            <translation>開発者ツール</translation>
+        </message>
+        <message>
+            <source>Load folder…</source>
+            <translation>フォルダーを読み込む…</translation>
+        </message>
+        <message>
+            <source>Load extension folder</source>
+            <translation>拡張機能のフォルダーを読み込む</translation>
+        </message>
+        <message>
+            <source>This folder has no valid extension.</source>
+            <translation>このフォルダーには有効な拡張機能がありません。</translation>
+        </message>
+        <message>
+            <source>Nothing beyond the app&apos;s basic state</source>
+            <translation>アプリの基本的な状態のみ</translation>
+        </message>
+        <message>
+            <source>Allow &quot;%1&quot; %2 by %3?</source>
+            <translation>「%1」%2(作者: %3)を許可しますか?</translation>
+        </message>
+        <message>
+            <source>Through VMagic All Body it will be able to:</source>
+            <translation>VMagic All Body を通じてできること:</translation>
+        </message>
+        <message>
+            <source>Extensions are programs. This one can do anything on your PC that you can. VMagic All Body has not checked it. Allow it only if you trust where you got it.</source>
+            <translation>拡張機能はプログラムです。この拡張機能は、あなたがこの PC でできることをすべて実行できます。VMagic All Body は内容を確認していません。入手元を信頼できる場合だけ許可してください。</translation>
+        </message>
+        <message>
+            <source>Allow</source>
+            <translation>許可</translation>
+        </message>
+        <message>
+            <source>Copy connection details</source>
+            <translation>接続情報をコピー</translation>
+        </message>
+        <message>
+            <source>Copies the address and a secret token as PowerShell commands. The token works until the app closes; whoever has it can connect as this extension.</source>
+            <translation>アドレスと秘密のトークンを PowerShell コマンドとしてコピーします。トークンはアプリを閉じるまで有効で、これを持つ人は誰でもこの拡張機能として接続できます。</translation>
+        </message>
+        <message>
+            <source>Unload</source>
+            <translation>読み込みを解除</translation>
+        </message>
+        <message>
+            <source>See your movements and facial expressions</source>
+            <translation>あなたの動きと表情を見る</translation>
+        </message>
+        <message>
+            <source>Move your avatar and change its expressions</source>
+            <translation>アバターを動かし、表情を変える</translation>
+        </message>
+        <message>
+            <source>Switch body mode and hand tracking, and calibrate</source>
+            <translation>全身/着席モードとハンドトラッキングを切り替え、キャリブレーションする</translation>
+        </message>
+        <message>
+            <source>Extensions are separate programs that work with your avatar.</source>
+            <translation>拡張機能は、アバターと連携する別のプログラムです。</translation>
+        </message>
+        <message>
+            <source>Install extension…</source>
+            <translation>拡張機能をインストール…</translation>
+        </message>
+        <message>
+            <source>Install extension</source>
+            <translation>拡張機能をインストール</translation>
+        </message>
+        <message>
+            <source>Load the folder with your extension&apos;s manifest.json. Its program is started from there. To run it yourself, switch it off and copy the connection details into a PowerShell window.</source>
+            <translation>拡張機能の manifest.json があるフォルダーを読み込むと、そこからプログラムが起動します。自分で起動するには、拡張機能をオフにして、接続情報を PowerShell ウィンドウに貼り付けてください。</translation>
+        </message>
+        <message>
+            <source>%1 is installed.</source>
+            <translation>%1 をインストールしました。</translation>
+        </message>
+        <message>
+            <source>%1 could not be installed.</source>
+            <translation>%1 をインストールできませんでした。</translation>
+        </message>
+        <message>
+            <source>Remove extension</source>
+            <translation>拡張機能を削除</translation>
+        </message>
+        <message>
+            <source>%1 could not be removed.</source>
+            <translation>%1 を削除できませんでした。</translation>
+        </message>
+        <message>
+            <source>New: %1</source>
+            <translation>新規: %1</translation>
+        </message>
+        <message>
+            <source>Extensions (*.vmabext)</source>
+            <translation>拡張機能 (*.vmabext)</translation>
+        </message>
+        <message>
+            <source>This is a second copy of the app.</source>
+            <translation>これは 2 つ目に起動したアプリです。</translation>
+        </message>
+        <message>
+            <source>Install extensions in the first one.</source>
+            <translation>拡張機能は最初に起動したアプリでインストールしてください。</translation>
+        </message>
+        <message>
+            <source>This file is not a valid extension.</source>
+            <translation>このファイルは有効な拡張機能ではありません。</translation>
+        </message>
+        <message>
+            <source>Install &quot;%1&quot; %2 by %3?</source>
+            <translation>「%1」%2(作者: %3)をインストールしますか?</translation>
+        </message>
+        <message>
+            <source>Install</source>
+            <translation>インストール</translation>
+        </message>
+        <message>
+            <source>Replace &quot;%1&quot; %2 by %3 with &quot;%4&quot; %5 by %6?</source>
+            <translation>「%1」%2(作者: %3)を「%4」%5(作者: %6)に置き換えますか?</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>置き換え</translation>
+        </message>
+        <message>
+            <source>Allow extension</source>
+            <translation>拡張機能を許可</translation>
+        </message>
+        <message>
+            <source>Remove &quot;%1&quot;? Its program and its settings are deleted.</source>
+            <translation>「%1」を削除しますか? プログラムと設定が削除されます。</translation>
+        </message>
+        <message>
+            <source>Also delete the files it has saved</source>
+            <translation>この拡張機能が保存したファイルも削除する</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>削除</translation>
+        </message>
+        <message>
+            <source>%1 is installed already.</source>
+            <translation>%1 はすでにインストールされています。</translation>
+        </message>
+        <message>
+            <source>Remove it first.</source>
+            <translation>先に削除してください。</translation>
+        </message>
+        <message>
+            <source>Extensions run in the first copy of the app, not in this one.</source>
+            <translation>拡張機能は最初に起動したアプリで動作し、このアプリでは動作しません。</translation>
+        </message>
+        <message>
+            <source>Installing…</source>
+            <translation>インストール中…</translation>
+        </message>
+        <message>
+            <source>Or drop a .vmabext file on the window.</source>
+            <translation>.vmabext ファイルをウィンドウにドロップすることもできます。</translation>
+        </message>
+        <message>
+            <source>by %1</source>
+            <translation>作者: %1</translation>
+        </message>
+        <message>
+            <source>Allow…</source>
+            <translation>許可…</translation>
+        </message>
+        <message>
+            <source>Details</source>
+            <translation>詳細</translation>
+        </message>
+        <message>
+            <source>Details of %1</source>
+            <translation>%1 の詳細</translation>
+        </message>
+        <message>
+            <source>Hide details</source>
+            <translation>詳細を隠す</translation>
+        </message>
+        <message>
+            <source>Allowed:</source>
+            <translation>許可済み:</translation>
+        </message>
+        <message>
+            <source>Wants to:</source>
+            <translation>求めている許可:</translation>
+        </message>
+        <message>
+            <source>Open log</source>
+            <translation>ログを開く</translation>
+        </message>
+        <message>
+            <source>What the extension&apos;s program printed.</source>
+            <translation>拡張機能のプログラムが出力した内容です。</translation>
+        </message>
+        <message>
+            <source>There is no log yet.</source>
+            <translation>ログはまだありません。</translation>
+        </message>
+        <message>
+            <source>It is created when the extension starts.</source>
+            <translation>拡張機能の起動時に作成されます。</translation>
+        </message>
+        <message>
+            <source>Remove…</source>
+            <translation>削除…</translation>
+        </message>
+        <message>
+            <source>Cannot be used</source>
+            <translation>使用できません</translation>
+        </message>
+        <message>
+            <source>Not allowed yet</source>
+            <translation>まだ許可されていません</translation>
+        </message>
+        <message>
+            <source>Connected</source>
+            <translation>接続済み</translation>
+        </message>
+        <message>
+            <source>Off</source>
+            <translation>オフ</translation>
+        </message>
+        <message>
+            <source>Starting…</source>
+            <translation>起動中…</translation>
+        </message>
+        <message>
+            <source>Running</source>
+            <translation>実行中</translation>
+        </message>
+        <message>
+            <source>Running, but not connected</source>
+            <translation>実行中(未接続)</translation>
+        </message>
+        <message>
+            <source>Stopped; starting again…</source>
+            <translation>停止しました。再起動しています…</translation>
+        </message>
+        <message>
+            <source>Stopping…</source>
+            <translation>停止中…</translation>
+        </message>
+        <message>
+            <source>Stopped working</source>
+            <translation>動作を停止しました</translation>
+        </message>
+        <message>
+            <source>Did not start</source>
+            <translation>起動しませんでした</translation>
+        </message>
+        <message>
+            <source>Off: up to %1 extensions can run at once</source>
+            <translation>オフ: 同時に実行できる拡張機能は %1 個までです</translation>
+        </message>
+    </context>
+    <context>
         <name>MainWindow</name>
         <message>
             <source>About</source>
@@ -896,6 +1159,10 @@ OBS: 「VMagic All Body avatar」の「ウィンドウキャプチャ」を追�
 pose %3 ms · hands %4 ms · face %5 ms</source>
             <translation>%2 で %1 fps でトラッキング中
 ポーズ %3 ms · 手 %4 ms · 顔 %5 ms</translation>
+        </message>
+        <message>
+            <source>Extensions</source>
+            <translation>拡張機能</translation>
         </message>
     </context>
     <context>

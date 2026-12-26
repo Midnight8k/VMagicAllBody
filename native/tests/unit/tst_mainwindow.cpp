@@ -12,6 +12,8 @@
 #include "app/TrackingWorker.h"
 #include "app/VowelCalibrationDialog.h"
 #include "audio/MicrophoneInput.h"
+#include "extensions/ExtensionManager.h"
+#include "extensions/ExtensionServer.h"
 #include "output/VmcSender.h"
 
 #include <QAccessible>
@@ -72,6 +74,7 @@ private slots:
     void opensAvatars();
     void describesAvatars();
     void opensDroppedAvatars();
+    void takesExtensions();
     void picksFilesAndColours();
     void popsTheAvatarOut();
     void comesToTheFront();
@@ -274,7 +277,7 @@ void MainWindowTest::shortcuts()
 void MainWindowTest::settingsPages()
 {
     auto *tabs = m_window->findChild<QTabBar *>();
-    QCOMPARE(tabs->count(), 5);
+    QCOMPARE(tabs->count(), 6);
     for (int i = tabs->count() - 1; i >= 0; --i) {
         tabs->setCurrentIndex(i);
         QCOMPARE(QSettings().value(QStringLiteral("ui/settingsPage")).toInt(), i);
@@ -474,6 +477,32 @@ void MainWindowTest::opensDroppedAvatars()
     QVERIFY(!offer({QUrl::fromLocalFile(QStringLiteral("C:/picture.png")), QUrl(QStringLiteral("https://example.com/a.vrm"))}));
     QVERIFY(offer({QUrl::fromLocalFile(path)}));
     QCOMPARE(m_window->m_avatarLabel->toolTip(), path);
+}
+
+// Building a window starts no extension; a package dropped on it leads to the Extensions page.
+void MainWindowTest::takesExtensions()
+{
+    QVERIFY(!m_window->m_extensionManager->isStarted());
+    QVERIFY(m_window->m_extensions->url().isEmpty());
+    m_window->m_settingsTabs->setCurrentIndex(0);
+    const QString path = m_dir.filePath(QStringLiteral("broken.VMABEXT"));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    QMimeData data;
+    data.setUrls({QUrl::fromLocalFile(path)});
+    QDragEnterEvent enter(QPoint(50, 50), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    enter.ignore();
+    QApplication::sendEvent(m_window.get(), &enter);
+    QVERIFY(enter.isAccepted());
+    bool asked = false;
+    whenShown<QMessageBox>([&asked](QMessageBox *box) { asked = true; box->accept(); });
+    QDropEvent drop(QPointF(50, 50), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(m_window.get(), &drop);
+    QVERIFY(!asked); // the drop itself does not wait
+    QTRY_VERIFY(asked);
+    QCOMPARE(m_window->m_settingsTabs->currentIndex(), m_window->m_settingsTabs->count() - 1);
+    m_window->m_settingsTabs->setCurrentIndex(0);
 }
 
 void MainWindowTest::picksFilesAndColours()

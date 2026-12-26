@@ -34,6 +34,8 @@ SolidCompression=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=VMagicAllBody-{#AppVersion}-setup
 ShowLanguageDialog=auto
+; Explorer learns about .vmabext files at once.
+ChangesAssociations=yes
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -52,11 +54,20 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
 
+; Double-clicking an extension opens the app, which asks before it installs anything.
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\.vmabext"; ValueType: string; ValueData: "VMagicAllBody.Extension"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\Classes\VMagicAllBody.Extension"; ValueType: string; ValueData: "{#AppName} extension"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\VMagicAllBody.Extension\DefaultIcon"; ValueType: string; ValueData: "{app}\{#AppExe},0"
+Root: HKCU; Subkey: "Software\Classes\VMagicAllBody.Extension\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" --install-extension ""%1"""
+
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
-; Logs and crash reports go with the app. The user's settings stay, ready for a reinstall.
+; Logs, crash reports and installed extensions go with the app. The user's settings and what the extensions
+; saved (extension-data) stay, ready for a reinstall.
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\VMagicAllBody\logs"
 Type: filesandordirs; Name: "{localappdata}\VMagicAllBody\crashes"
+Type: filesandordirs; Name: "{localappdata}\VMagicAllBody\extensions"
 Type: dirifempty; Name: "{localappdata}\VMagicAllBody"

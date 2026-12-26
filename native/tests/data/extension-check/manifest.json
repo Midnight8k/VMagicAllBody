@@ -1,0 +1,12 @@
+{
+  "manifest": 1,
+  "id": "com.vmagicallbody.extension-check",
+  "name": "Extension check",
+  "version": "1.0.0",
+  "author": "VMagic All Body",
+  "description": "Tests the extension channel. Run tests/check_extensions.mjs with its connection details.",
+  "api": 1,
+  "minAppVersion": "0.2.0",
+  "run": { "program": "check.exe" },
+  "permissions": ["pose.read", "app.control"]
+}

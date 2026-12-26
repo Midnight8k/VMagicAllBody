@@ -5,6 +5,7 @@
 #include <QList>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 class QWebSocket;
 class QWebSocketServer;
@@ -64,5 +65,6 @@ private:
 
     QWebSocketServer *m_server = nullptr;
     QList<QWebSocket *> m_clients;
+    QStringList m_seenOrigins;
     State m_state;
 };

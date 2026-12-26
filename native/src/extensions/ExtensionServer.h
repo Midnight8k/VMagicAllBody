@@ -1,0 +1,85 @@
+#pragma once
+
+#include "app/RemoteControl.h"
+#include "extensions/ExtensionManifest.h"
+#include "solver/AvatarSolver.h"
+#include "solver/HumanoidRig.h"
+
+#include <QObject>
+#include <QString>
+#include <QThread>
+
+#include <array>
+#include <chrono>
+
+class ExtensionHub;
+
+// The pose before any extension changed it, and as the avatar shows it.
+enum class PoseStage { Tracked, Final, };
+constexpr int kPoseStageCount = 2;
+
+enum class ExtensionStatus { Ok, Warning, Error, };
+
+// The channel between the app and its extensions (docs/extensions-design.md, section 5): a WebSocket server
+// on 127.0.0.1, on a free port. An extension proves who it is with the token from addExtension(), and gets
+// only what its permissions allow.
+//
+// This class belongs to the GUI thread. Sockets and JSON are handled on a thread of their own, so extensions
+// never hold up tracking or drawing.
+class ExtensionServer : public QObject
+{
+    Q_OBJECT
+
+public:
+    using AppState = RemoteControl::State;
+
+    explicit ExtensionServer(QObject *parent = nullptr);
+    ~ExtensionServer() override;
+    Q_DISABLE_COPY_MOVE(ExtensionServer)
+
+    // Opens the port; does nothing if it is open already. Until then the app does not listen at all.
+    bool start(QString *error);
+    // "ws://127.0.0.1:<port>", empty before start().
+    QString url() const;
+
+    // Lets the extension connect, with these permissions, and returns its new token. An extension with the
+    // same id is removed first: its connection closes and its old token stops working. `settings` are the
+    // values of its own settings; `token` is only for giving an extension the token it had before.
+    QString addExtension(const ExtensionManifest &manifest, ExtensionPermissions allowed, const QJsonObject &settings,
+                         const QString &token = QString());
+    QString addExtension(const ExtensionManifest &manifest, ExtensionPermissions allowed)
+    {
+        return addExtension(manifest, allowed, manifest.defaultSettings());
+    }
+    void removeExtension(const QString &id);
+    // The user changed a setting of the extension, or pressed one of its buttons.
+    void setSettings(const QString &id, const QJsonObject &settings);
+    void sendAction(const QString &id, const QString &key);
+    // How often extensions are asked whether they are still there, and how long they may take to answer.
+    void setHeartbeat(std::chrono::milliseconds every, std::chrono::milliseconds patience);
+
+    void setLanguage(const QString &code);
+    // Tells every connected extension, when something changed.
+    void setState(const AppState &state);
+    // Called every tick. Costs next to nothing while no extension is subscribed to `stage`.
+    void publish(PoseStage stage, const HumanoidRig &rig, const Expressions &expressions,
+                 const std::array<bool, kGateCount> &tracked, double timeSeconds);
+
+signals:
+    // It is connected but has not answered for too long. Nothing is done about it here.
+    void unresponsive(const QString &id);
+
+    // Requests from extensions that may control the app.
+    void bodyModeRequested(BodyMode mode);
+    void handTrackingRequested(bool on);
+    void calibrateRequested();
+
+    void connectedChanged(const QString &id, bool connected);
+    // The extension's own words, up to 120 characters: show them as plain text.
+    void statusReported(const QString &id, ExtensionStatus level, const QString &text);
+
+private:
+    QThread m_thread;
+    ExtensionHub *m_hub = nullptr; // owned by m_thread (deleteLater on finish)
+    quint16 m_port = 0;
+};

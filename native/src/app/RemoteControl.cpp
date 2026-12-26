@@ -14,6 +14,8 @@ namespace {
 // are tiny, and a Stream Deck plugin plus a few test or automation tools never need more clients.
 constexpr qint64 kMaxMessageBytes = 4096;
 constexpr int kMaxClients = 8;
+constexpr qsizetype kMaxLoggedOrigins = 10;
+constexpr qsizetype kMaxLoggedOriginLength = 100;
 
 QString bodyModeName(BodyMode mode)
 {
@@ -29,7 +31,16 @@ RemoteControl::RemoteControl(QObject *parent)
     m_server->setMaxPendingConnections(kMaxClients);
     // Browsers send an Origin header with every WebSocket handshake; refuse websites (see originAllowed).
     connect(m_server, &QWebSocketServer::originAuthenticationRequired, this,
-            [](QWebSocketCorsAuthenticator *auth) { auth->setAllowed(originAllowed(auth->origin())); });
+            [this](QWebSocketCorsAuthenticator *auth) {
+                const QString origin = auth->origin();
+                auth->setAllowed(originAllowed(origin));
+                // Shows in the log what the Stream Deck software sends, once per origin.
+                if (m_seenOrigins.size() < kMaxLoggedOrigins && !m_seenOrigins.contains(origin)) {
+                    m_seenOrigins.append(origin);
+                    qInfo("Remote control: %s a client with origin \"%s\"", auth->allowed() ? "accepted" : "refused",
+                          qPrintable(origin.left(kMaxLoggedOriginLength)));
+                }
+            });
     connect(m_server, &QWebSocketServer::newConnection, this, &RemoteControl::onNewConnection);
 }
 

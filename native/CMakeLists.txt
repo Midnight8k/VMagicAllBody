@@ -5,7 +5,7 @@ endif()
 
 project(VMagicAllBody
     VERSION 0.2.0
-    LANGUAGES CXX
+    LANGUAGES C CXX
 )
 
 set(CMAKE_CXX_STANDARD 20)
@@ -35,6 +35,22 @@ set_target_properties(onnxruntime::onnxruntime PROPERTIES
     IMPORTED_LOCATION "${VMAB_ORT_ROOT}/runtimes/win-x64/native/onnxruntime.dll"
     IMPORTED_IMPLIB "${VMAB_ORT_ROOT}/runtimes/win-x64/native/onnxruntime.lib"
     INTERFACE_INCLUDE_DIRECTORIES "${VMAB_ORT_ROOT}/build/native/include"
+)
+
+# miniz (also from fetch_deps.ps1) reads extension packages. Only its zip reader is built.
+set(VMAB_MINIZ_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniz")
+if(NOT EXISTS "${VMAB_MINIZ_ROOT}/miniz.c")
+    message(FATAL_ERROR "miniz not found. Run: powershell -ExecutionPolicy Bypass -File tools/fetch_deps.ps1")
+endif()
+add_library(vmab_miniz STATIC "${VMAB_MINIZ_ROOT}/miniz.c")
+target_include_directories(vmab_miniz SYSTEM PUBLIC "${VMAB_MINIZ_ROOT}")
+target_compile_definitions(vmab_miniz
+    PUBLIC
+        MINIZ_NO_STDIO
+        MINIZ_NO_TIME
+        MINIZ_NO_DEFLATE_APIS
+        MINIZ_NO_ARCHIVE_WRITING_APIS
+        MINIZ_NO_ZLIB_APIS
 )
 
 # Everything but main.cpp is a library, so that the unit tests (tests/unit) run the same code as the app.
@@ -89,6 +105,20 @@ qt_add_library(vmab_core STATIC
     src/avatar/SpringBones.h
     src/avatar/VrmAvatar.cpp
     src/avatar/VrmAvatar.h
+    src/extensions/ExtensionHub.cpp
+    src/extensions/ExtensionHub.h
+    src/extensions/ExtensionManifest.cpp
+    src/extensions/ExtensionManifest.h
+    src/extensions/ExtensionManager.cpp
+    src/extensions/ExtensionManager.h
+    src/extensions/ExtensionPackage.cpp
+    src/extensions/ExtensionPackage.h
+    src/extensions/ExtensionProcess.cpp
+    src/extensions/ExtensionProcess.h
+    src/extensions/ExtensionServer.cpp
+    src/extensions/ExtensionServer.h
+    src/extensions/ExtensionsPage.cpp
+    src/extensions/ExtensionsPage.h
     src/output/VmcSender.cpp
     src/output/VmcSender.h
     src/solver/AvatarSolver.cpp
@@ -195,6 +225,8 @@ target_link_libraries(vmab_core
         Qt6::WebSockets
         onnxruntime::onnxruntime
         dbghelp
+    PRIVATE
+        vmab_miniz
 )
 
 target_compile_definitions(vmab_core
@@ -292,6 +324,10 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/directml/LICENSE.txt"
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/directml/ThirdPartyNotices.txt"
     DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses
     RENAME DirectML-ThirdPartyNotices.txt
+)
+install(FILES "${VMAB_MINIZ_ROOT}/LICENSE"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}/licenses
+    RENAME miniz-LICENSE.txt
 )
 if(MSVC)
     # The MSVC runtime DLLs go next to the exe (app-local), so the folder runs on a PC without the

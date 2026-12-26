@@ -83,7 +83,7 @@ $report = Get-ChildItem (Join-Path $data 'crashes') -Filter *.dmp -ErrorAction S
 $results['crash report'] = if ($report -and $report.Length -gt 0) { 'PASS' } else { 'FAIL' }
 $report | Remove-Item -Force # it was only a test
 
-$licenses = 'THIRD-PARTY-NOTICES', 'LGPL-3.0', 'GPL-3.0', 'LGPL-2.1', 'Apache-2.0', 'ONNXRuntime-LICENSE', 'DirectML-LICENSE'
+$licenses = 'THIRD-PARTY-NOTICES', 'LGPL-3.0', 'GPL-3.0', 'LGPL-2.1', 'Apache-2.0', 'ONNXRuntime-LICENSE', 'DirectML-LICENSE', 'miniz-LICENSE'
 $missing = $licenses | Where-Object { -not (Test-Path (Join-Path $App "licenses\$_.txt")) }
 $results['license texts'] = if ($missing) { "FAIL (missing $missing)" } else { 'PASS' }
 

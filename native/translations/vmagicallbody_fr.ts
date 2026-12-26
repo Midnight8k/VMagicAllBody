@@ -158,6 +158,269 @@
         </message>
     </context>
     <context>
+        <name>ExtensionsPage</name>
+        <message>
+            <source>Developer tools</source>
+            <translation>Outils de développement</translation>
+        </message>
+        <message>
+            <source>Load folder…</source>
+            <translation>Charger un dossier…</translation>
+        </message>
+        <message>
+            <source>Load extension folder</source>
+            <translation>Charger un dossier d&apos;extension</translation>
+        </message>
+        <message>
+            <source>This folder has no valid extension.</source>
+            <translation>Ce dossier ne contient pas d&apos;extension valide.</translation>
+        </message>
+        <message>
+            <source>Nothing beyond the app&apos;s basic state</source>
+            <translation>Rien de plus que l&apos;état de base de l&apos;application</translation>
+        </message>
+        <message>
+            <source>Allow &quot;%1&quot; %2 by %3?</source>
+            <translation>Autoriser « %1 » %2, de %3 ?</translation>
+        </message>
+        <message>
+            <source>Through VMagic All Body it will be able to:</source>
+            <translation>Par VMagic All Body, elle pourra :</translation>
+        </message>
+        <message>
+            <source>Extensions are programs. This one can do anything on your PC that you can. VMagic All Body has not checked it. Allow it only if you trust where you got it.</source>
+            <translation>Les extensions sont des programmes. Celle-ci peut faire sur votre PC tout ce que vous pouvez faire. VMagic All Body ne l&apos;a pas vérifiée. Autorisez-la uniquement si vous faites confiance à sa provenance.</translation>
+        </message>
+        <message>
+            <source>Allow</source>
+            <translation>Autoriser</translation>
+        </message>
+        <message>
+            <source>Copy connection details</source>
+            <translation>Copier la connexion</translation>
+        </message>
+        <message>
+            <source>Copies the address and a secret token as PowerShell commands. The token works until the app closes; whoever has it can connect as this extension.</source>
+            <translation>Copie l&apos;adresse et un jeton secret sous forme de commandes PowerShell. Le jeton fonctionne jusqu&apos;à la fermeture de l&apos;application ; quiconque le possède peut se connecter en tant que cette extension.</translation>
+        </message>
+        <message>
+            <source>Unload</source>
+            <translation>Décharger</translation>
+        </message>
+        <message>
+            <source>See your movements and facial expressions</source>
+            <translation>Voir vos mouvements et vos expressions du visage</translation>
+        </message>
+        <message>
+            <source>Move your avatar and change its expressions</source>
+            <translation>Bouger votre avatar et changer ses expressions</translation>
+        </message>
+        <message>
+            <source>Switch body mode and hand tracking, and calibrate</source>
+            <translation>Changer le mode du corps et le suivi des mains, et calibrer</translation>
+        </message>
+        <message>
+            <source>Extensions are separate programs that work with your avatar.</source>
+            <translation>Les extensions sont des programmes séparés qui fonctionnent avec votre avatar.</translation>
+        </message>
+        <message>
+            <source>Install extension…</source>
+            <translation>Installer une extension…</translation>
+        </message>
+        <message>
+            <source>Install extension</source>
+            <translation>Installer une extension</translation>
+        </message>
+        <message>
+            <source>Load the folder with your extension&apos;s manifest.json. Its program is started from there. To run it yourself, switch it off and copy the connection details into a PowerShell window.</source>
+            <translation>Chargez le dossier contenant le manifest.json de votre extension. Son programme est lancé depuis ce dossier. Pour le lancer vous-même, désactivez l&apos;extension et copiez les informations de connexion dans une fenêtre PowerShell.</translation>
+        </message>
+        <message>
+            <source>%1 is installed.</source>
+            <translation>%1 est installée.</translation>
+        </message>
+        <message>
+            <source>%1 could not be installed.</source>
+            <translation>Impossible d&apos;installer %1.</translation>
+        </message>
+        <message>
+            <source>Remove extension</source>
+            <translation>Supprimer l&apos;extension</translation>
+        </message>
+        <message>
+            <source>%1 could not be removed.</source>
+            <translation>Impossible de supprimer %1.</translation>
+        </message>
+        <message>
+            <source>New: %1</source>
+            <translation>Nouveau : %1</translation>
+        </message>
+        <message>
+            <source>Extensions (*.vmabext)</source>
+            <translation>Extensions (*.vmabext)</translation>
+        </message>
+        <message>
+            <source>This is a second copy of the app.</source>
+            <translation>Ceci est une deuxième copie de l&apos;application.</translation>
+        </message>
+        <message>
+            <source>Install extensions in the first one.</source>
+            <translation>Installez les extensions dans la première.</translation>
+        </message>
+        <message>
+            <source>This file is not a valid extension.</source>
+            <translation>Ce fichier n&apos;est pas une extension valide.</translation>
+        </message>
+        <message>
+            <source>Install &quot;%1&quot; %2 by %3?</source>
+            <translation>Installer « %1 » %2, de %3 ?</translation>
+        </message>
+        <message>
+            <source>Install</source>
+            <translation>Installer</translation>
+        </message>
+        <message>
+            <source>Replace &quot;%1&quot; %2 by %3 with &quot;%4&quot; %5 by %6?</source>
+            <translation>Remplacer « %1 » %2, de %3, par « %4 » %5, de %6 ?</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Remplacer</translation>
+        </message>
+        <message>
+            <source>Allow extension</source>
+            <translation>Autoriser l&apos;extension</translation>
+        </message>
+        <message>
+            <source>Remove &quot;%1&quot;? Its program and its settings are deleted.</source>
+            <translation>Supprimer « %1 » ? Son programme et ses réglages seront supprimés.</translation>
+        </message>
+        <message>
+            <source>Also delete the files it has saved</source>
+            <translation>Supprimer aussi les fichiers qu&apos;elle a enregistrés</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Supprimer</translation>
+        </message>
+        <message>
+            <source>%1 is installed already.</source>
+            <translation>%1 est déjà installée.</translation>
+        </message>
+        <message>
+            <source>Remove it first.</source>
+            <translation>Supprimez-la d&apos;abord.</translation>
+        </message>
+        <message>
+            <source>Extensions run in the first copy of the app, not in this one.</source>
+            <translation>Les extensions fonctionnent dans la première copie de l&apos;application, pas dans celle-ci.</translation>
+        </message>
+        <message>
+            <source>Installing…</source>
+            <translation>Installation…</translation>
+        </message>
+        <message>
+            <source>Or drop a .vmabext file on the window.</source>
+            <translation>Ou déposez un fichier .vmabext sur la fenêtre.</translation>
+        </message>
+        <message>
+            <source>by %1</source>
+            <translation>de %1</translation>
+        </message>
+        <message>
+            <source>Allow…</source>
+            <translation>Autoriser…</translation>
+        </message>
+        <message>
+            <source>Details</source>
+            <translation>Détails</translation>
+        </message>
+        <message>
+            <source>Details of %1</source>
+            <translation>Détails de %1</translation>
+        </message>
+        <message>
+            <source>Hide details</source>
+            <translation>Masquer les détails</translation>
+        </message>
+        <message>
+            <source>Allowed:</source>
+            <translation>Autorisé :</translation>
+        </message>
+        <message>
+            <source>Wants to:</source>
+            <translation>Souhaite :</translation>
+        </message>
+        <message>
+            <source>Open log</source>
+            <translation>Ouvrir le journal</translation>
+        </message>
+        <message>
+            <source>What the extension&apos;s program printed.</source>
+            <translation>Ce que le programme de l&apos;extension a écrit.</translation>
+        </message>
+        <message>
+            <source>There is no log yet.</source>
+            <translation>Il n&apos;y a pas encore de journal.</translation>
+        </message>
+        <message>
+            <source>It is created when the extension starts.</source>
+            <translation>Il est créé au démarrage de l&apos;extension.</translation>
+        </message>
+        <message>
+            <source>Remove…</source>
+            <translation>Supprimer…</translation>
+        </message>
+        <message>
+            <source>Cannot be used</source>
+            <translation>Inutilisable</translation>
+        </message>
+        <message>
+            <source>Not allowed yet</source>
+            <translation>Pas encore autorisée</translation>
+        </message>
+        <message>
+            <source>Connected</source>
+            <translation>Connectée</translation>
+        </message>
+        <message>
+            <source>Off</source>
+            <translation>Désactivée</translation>
+        </message>
+        <message>
+            <source>Starting…</source>
+            <translation>Démarrage…</translation>
+        </message>
+        <message>
+            <source>Running</source>
+            <translation>En cours d&apos;exécution</translation>
+        </message>
+        <message>
+            <source>Running, but not connected</source>
+            <translation>En cours d&apos;exécution, mais non connectée</translation>
+        </message>
+        <message>
+            <source>Stopped; starting again…</source>
+            <translation>Arrêtée ; nouveau démarrage…</translation>
+        </message>
+        <message>
+            <source>Stopping…</source>
+            <translation>Arrêt…</translation>
+        </message>
+        <message>
+            <source>Stopped working</source>
+            <translation>A cessé de fonctionner</translation>
+        </message>
+        <message>
+            <source>Did not start</source>
+            <translation>N&apos;a pas démarré</translation>
+        </message>
+        <message>
+            <source>Off: up to %1 extensions can run at once</source>
+            <translation>Désactivée : %1 extensions au maximum peuvent fonctionner en même temps</translation>
+        </message>
+    </context>
+    <context>
         <name>MainWindow</name>
         <message>
             <source>About</source>
@@ -896,6 +1159,10 @@ OBS : ajoutez une Capture de fenêtre de « VMagic All Body avatar » et réglez
 pose %3 ms · hands %4 ms · face %5 ms</source>
             <translation>Suivi à %1 i/s sur %2
 pose %3 ms · mains %4 ms · visage %5 ms</translation>
+        </message>
+        <message>
+            <source>Extensions</source>
+            <translation>Extensions</translation>
         </message>
     </context>
     <context>

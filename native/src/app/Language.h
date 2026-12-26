@@ -25,5 +25,8 @@ void saveUiLanguage(const QString &code);
 // the first of Windows' preferred languages that is supported, else English.
 QString resolveUiLanguage(const QString &override);
 
+// The language installUiTranslators() was last asked for: what the interface shows now.
+QString currentUiLanguage();
+
 // Installs the app's and Qt's own translations (standard dialogs) for `code`. English installs none.
 void installUiTranslators(QCoreApplication &app, const QString &code);

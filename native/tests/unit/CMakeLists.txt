@@ -35,10 +35,18 @@ function(vmab_add_test name)
 endfunction()
 
 vmab_add_test(tst_avatar)
+vmab_add_test(tst_extension_install)
+vmab_add_test(tst_extensions)
 vmab_add_test(tst_mainwindow)
 vmab_add_test(tst_services)
 vmab_add_test(tst_tracking)
 vmab_add_test(tst_widgets)
+
+# The program of the extensions that tst_extension_install installs. Small, as it is copied many times.
+qt_add_executable(extension_probe extension_probe.cpp)
+target_link_libraries(extension_probe PRIVATE Qt6::Core Qt6::Network Qt6::WebSockets)
+set_target_properties(extension_probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+add_dependencies(tst_extension_install extension_probe)
 
 # The app's own command-line checks.
 function(vmab_add_app_test name)

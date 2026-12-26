@@ -428,13 +428,13 @@ QComboBox QAbstractItemView {
     selection-background-color: {{accentFill}}; selection-color: {{textOnAccent}}; outline: 0; padding: 4px;
 }
 
-QLineEdit, QSpinBox {
+QLineEdit, QSpinBox, QDoubleSpinBox {
     background: {{controlFill}}; color: {{textPrimary}}; border: 1px solid {{controlStroke}};
     border-radius: 4px; padding: 4px 8px; min-height: 24px;
     selection-background-color: {{accentFill}}; selection-color: {{textOnAccent}};
 }
-QLineEdit:hover, QSpinBox:hover { background: {{controlFillHover}}; }
-QLineEdit:focus, QSpinBox:focus { border: 1px solid {{accentFill}}; border-bottom: 2px solid {{accentFill}}; }
+QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover { background: {{controlFillHover}}; }
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border: 1px solid {{accentFill}}; border-bottom: 2px solid {{accentFill}}; }
 QLineEdit[invalid="true"] { border: 2px solid {{criticalForeground}}; }
 
 QSlider { min-height: 28px; }

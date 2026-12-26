@@ -17,6 +17,9 @@
 #include "app/Theme.h"
 #include "app/ToggleSwitch.h"
 #include "app/TrackingWorker.h"
+#include "extensions/ExtensionServer.h"
+#include "extensions/ExtensionManager.h"
+#include "extensions/ExtensionsPage.h"
 #include "output/VmcSender.h"
 
 #include <QMessageBox>
@@ -113,6 +116,7 @@ QString imageCorrectionKey(const QByteArray &cameraId)
 constexpr int kInfoMessageMs = 8000; // long enough to read the longest one without hurry
 constexpr int kRemoteRetries = 10;
 constexpr int kRemoteRetryMs = 500;
+const QString kExtensionSuffix = QStringLiteral(".vmabext");
 const QString kSettingsPageKey = QStringLiteral("ui/settingsPage");
 
 // Idle animation switches (Avatar page): settings key, option, label, tooltip, default.
@@ -347,6 +351,13 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_remote, &RemoteControl::bodyModeRequested, this, &MainWindow::setBodyMode);
     connect(m_remote, &RemoteControl::handTrackingRequested, this, &MainWindow::setSeatedHands);
     connect(m_remote, &RemoteControl::calibrateRequested, this, &MainWindow::calibrate);
+    // Extensions have a channel of their own, which stays closed until one is loaded (Extensions page).
+    m_extensions = new ExtensionServer(this);
+    m_extensions->setLanguage(currentUiLanguage());
+    connect(m_extensions, &ExtensionServer::bodyModeRequested, this, &MainWindow::setBodyMode);
+    connect(m_extensions, &ExtensionServer::handTrackingRequested, this, &MainWindow::setSeatedHands);
+    connect(m_extensions, &ExtensionServer::calibrateRequested, this, &MainWindow::calibrate);
+    m_extensionManager = new ExtensionManager(*m_extensions, currentUiLanguage(), ExtensionManager::Folders::standard(), this);
     // Right after a restart (language change) the previous instance may still hold the port for a moment:
     // keep trying for a few seconds.
     auto listenRemote = std::make_shared<std::function<void(int)>>();
@@ -660,7 +671,8 @@ void MainWindow::updateViewMode()
 void MainWindow::dragEnterEvent(QDragEnterEvent *event)
 {
     for (const QUrl &url : event->mimeData()->urls()) {
-        if (url.isLocalFile() && url.toLocalFile().endsWith(QLatin1String(".vrm"), Qt::CaseInsensitive)) {
+        if (url.isLocalFile() && (url.toLocalFile().endsWith(QLatin1String(".vrm"), Qt::CaseInsensitive)
+                                  || url.toLocalFile().endsWith(kExtensionSuffix, Qt::CaseInsensitive))) {
             event->acceptProposedAction();
             return;
         }
@@ -676,11 +688,29 @@ void MainWindow::dropEvent(QDropEvent *event)
             event->acceptProposedAction();
             return;
         }
+        if (path.endsWith(kExtensionSuffix, Qt::CaseInsensitive)) {
+            event->acceptProposedAction();
+            // Once the drop is over: until then the program it came from waits for the answer to the question.
+            QTimer::singleShot(0, this, [this, path] { installExtension(path); });
+            return;
+        }
     }
+}
+
+void MainWindow::startExtensions(bool run)
+{
+    m_extensionManager->start(run ? ExtensionManager::Launch::Start : ExtensionManager::Launch::KeepOff);
+}
+
+void MainWindow::installExtension(const QString &path)
+{
+    m_settingsTabs->setCurrentIndex(m_settingsTabs->count() - 1); // the Extensions page
+    m_extensionsPage->installFile(path);
 }
 
 MainWindow::~MainWindow()
 {
+    m_extensionManager->shutDown(); // while the channel that tells the programs is still there
     stopCamera();
     m_trackingThread.quit();
     m_trackingThread.wait();
@@ -1263,6 +1293,15 @@ QWidget *MainWindow::buildSettings()
         page->addStretch(1);
     }
 
+    // Extensions. Last, because the saved page is a number.
+    {
+        QVBoxLayout *page = addPage(tr("Extensions"), tr("Extensions"));
+        m_extensionsPage = new ExtensionsPage(*m_extensionManager, *m_extensions, currentUiLanguage());
+        page->addWidget(m_extensionsPage);
+        page->addStretch(1);
+    }
+
+    m_settingsTabs = tabs;
     connect(tabs, &QTabBar::currentChanged, pages, &QStackedWidget::setCurrentIndex);
     connect(tabs, &QTabBar::currentChanged, this, [](int index) { QSettings().setValue(kSettingsPageKey, index); });
     tabs->setCurrentIndex(std::clamp(QSettings().value(kSettingsPageKey, 0).toInt(), 0, tabs->count() - 1));
@@ -1455,6 +1494,7 @@ void MainWindow::publishRemoteState()
                    : m_cameraState == CameraState::Starting ? QStringLiteral("starting")
                                                             : QStringLiteral("stopped");
     m_remote->setState(state);
+    m_extensions->setState(state);
 }
 
 void MainWindow::setCameraState(CameraState state)
@@ -1690,6 +1730,12 @@ void MainWindow::onTick()
     }
     m_solver.setVoice(m_mic->isRunning() ? std::optional<VoiceState>(m_mic->voice()) : std::nullopt);
     m_solver.tick(dt);
+    std::array<bool, kGateCount> tracked{};
+    for (int i = 0; i < kGateCount; ++i)
+        tracked[static_cast<size_t>(i)] = m_solver.gateWeight(static_cast<GatePart>(i)) > kGateShownActive;
+    // Extensions cannot change the pose yet, so both stages are the same.
+    for (PoseStage stage : {PoseStage::Tracked, PoseStage::Final})
+        m_extensions->publish(stage, m_rig, m_solver.expressions(), tracked, static_cast<double>(now) / 1.0e9);
     if (m_mic->isRunning()) {
         const VoiceState &voice = m_mic->voice();
         m_micMeter->setValue(static_cast<int>(std::clamp((voice.loudnessDb - kMeterFloorDb) / -kMeterFloorDb, 0.0f, 1.0f) * 100.0f));

@@ -1,0 +1,117 @@
+#pragma once
+
+#include "extensions/ExtensionServer.h"
+
+#include <QElapsedTimer>
+#include <QHash>
+#include <QJsonObject>
+#include <QMutex>
+#include <QObject>
+#include <QTimer>
+#include <QWebSocketServer>
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <map>
+#include <optional>
+
+class QWebSocket;
+
+// The part of ExtensionServer that lives on the extension thread. Except for publish(), every method must
+// be called on that thread.
+class ExtensionHub : public QObject
+{
+    Q_OBJECT
+
+public:
+    ExtensionHub();
+    ~ExtensionHub() override;
+    Q_DISABLE_COPY_MOVE(ExtensionHub)
+
+    quint16 listen(QString *error); // returns the port, 0 on failure
+    void addExtension(const QString &token, const ExtensionManifest &manifest, ExtensionPermissions allowed,
+                      const QJsonObject &settings);
+    void removeExtension(const QString &id);
+    void setSettings(const QString &id, const QJsonObject &settings);
+    void sendAction(const QString &id, const QString &key);
+    void setHeartbeat(std::chrono::milliseconds every, std::chrono::milliseconds patience);
+    void setLanguage(const QString &code) { m_language = code; }
+    void setState(const ExtensionServer::AppState &state);
+    // Asks every extension to exit and closes the port.
+    void shutDown();
+
+    // Thread-safe. Only the newest pose is kept, so a busy hub never builds a backlog.
+    void publish(PoseStage stage, const HumanoidRig &rig, const Expressions &expressions,
+                 const std::array<bool, kGateCount> &tracked, double timeSeconds);
+
+signals:
+    void bodyModeRequested(BodyMode mode);
+    void handTrackingRequested(bool on);
+    void calibrateRequested();
+    void connectedChanged(const QString &id, bool connected);
+    void unresponsive(const QString &id);
+    void statusReported(const QString &id, ExtensionStatus level, const QString &text);
+
+private:
+    struct Extension
+    {
+        ExtensionManifest manifest;
+        ExtensionPermissions allowed;
+        QJsonObject settings;
+        QWebSocket *socket = nullptr; // while connected
+    };
+    struct Client
+    {
+        QString token; // empty until hello
+        int rate = 0;  // poses a second, 0 = not subscribed
+        PoseStage stage = PoseStage::Tracked;
+        double nextPose = 0.0;    // when the next one is due, on the clock of publish()
+        qint64 rateWindowMs = 0;  // incoming messages are counted per second
+        int messagesInWindow = 0;
+        qint64 lastHeardMs = 0;   // any message, or the answer to a ping
+    };
+    struct Snapshot
+    {
+        HumanoidRig rig;
+        Expressions expressions;
+        std::array<bool, kGateCount> tracked{};
+        double time = 0.0;
+    };
+    // A refused message: goes back to the sender as an "error".
+    struct Refusal { const char *code; QString message; };
+
+    void onNewConnection();
+    void onMessage(QWebSocket *socket, const QString &text);
+    void onDisconnected(QWebSocket *socket);
+    // These throw Refusal.
+    void handle(QWebSocket *socket, Client &client, const QString &type, const QJsonObject &message);
+    void hello(QWebSocket *socket, Client &client, const QJsonObject &message);
+    void subscribe(Client &client, const QJsonObject &message);
+    void command(const QJsonObject &message);
+    void reportStatus(const QString &id, const QJsonObject &message);
+
+    bool withinRate(QWebSocket *socket, Client &client);
+    void sendPending();
+    void checkHeartbeats();
+    Extension *find(const QString &id);
+    void countSubscribers();
+    static void send(QWebSocket *socket, const QJsonObject &message);
+    static void refuseAndClose(QWebSocket *socket, const Refusal &refusal);
+    static void dismiss(QWebSocket *socket); // "shutdown", then closes
+    static void sendError(QWebSocket *socket, const Refusal &refusal, const QJsonValue &id = QJsonValue::Undefined);
+
+    QWebSocketServer m_server;
+    QElapsedTimer m_clock;
+    QTimer m_heartbeat;
+    std::chrono::milliseconds m_heartbeatPatience;
+    std::map<QWebSocket *, Client> m_clients;
+    QHash<QString, Extension> m_extensions; // by token
+    QString m_language = QStringLiteral("en");
+    ExtensionServer::AppState m_state;
+
+    std::array<std::atomic<int>, kPoseStageCount> m_subscribers{}; // written here, read by publish()
+    QMutex m_mutex; // guards m_pending
+    std::array<std::optional<Snapshot>, kPoseStageCount> m_pending;
+    std::atomic_bool m_sendQueued = false;
+};
