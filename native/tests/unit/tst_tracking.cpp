@@ -284,18 +284,23 @@ void TrackingTest::switchesStagesOff()
 
 void TrackingTest::findsNothingInAnEmptyPicture()
 {
-    TrackingPipeline pipeline(TrackingPipeline::defaultModelDirectory(), PoseModel::Lite, ExecutionDevice::Cpu);
     PipelineOptions seated;
     seated.seatedHands = true;
-    // A person walks out of the picture: every track has to let go.
-    pipeline.process(photo("portrait.jpg"), seated, 1);
     QImage empty(640, 480, QImage::Format_RGB888);
     empty.fill(Qt::darkGray);
-    TrackingFrame frame;
-    for (int i = 2; i <= 4; ++i)
-        frame = pipeline.process(empty, seated, i);
-    QVERIFY(!frame.pose && !frame.face && !frame.leftHand && !frame.rightHand);
-    QVERIFY(frame.error.isEmpty());
+    // A person walks out of the picture: every track has to let go. One photo has the body and face, the other a hand.
+    for (const char *name : {"portrait.jpg", "thumb_up.jpg"}) {
+        TrackingPipeline pipeline(TrackingPipeline::defaultModelDirectory(), PoseModel::Lite, ExecutionDevice::Cpu);
+        TrackingFrame frame = pipeline.process(photo(name), seated, 1);
+        if (qstrcmp(name, "portrait.jpg") == 0)
+            QVERIFY(frame.pose && frame.face);
+        else
+            QVERIFY(frame.leftHand || frame.rightHand);
+        for (int i = 2; i <= 4; ++i)
+            frame = pipeline.process(empty, seated, i);
+        QVERIFY2(!frame.pose && !frame.face && !frame.leftHand && !frame.rightHand, name);
+        QVERIFY(frame.error.isEmpty());
+    }
 }
 
 void TrackingTest::faceNeedsABody()

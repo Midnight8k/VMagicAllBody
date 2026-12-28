@@ -432,7 +432,6 @@ The poses are:
 
 ## Verification
 - **Seated hand tracking:** `run.ps1 --image <photo> --seated` runs the tracker with Seated mode's hand tracking and prints each hand's position and left/right score. Compared with the default (standing) tracking:
-  - `portrait.jpg` (desk framing): 1 hand found instead of 0.
   - `thumb_up.jpg`: 1 hand found instead of 0.
   - a chest-up crop of `pose.jpg`: 2 hands found instead of 0, each on the correct side.
 - **Jitter benchmark:** `run.ps1 --jitter` tracks 30 s of slow motion through MediaPipe-like noise:
@@ -504,7 +503,7 @@ The poses are:
 - **Extensions:** `node tests/check_extensions.mjs` acts as an extension's program against the running app: refused web pages and tokens, permissions, 60 and 10 poses a second, and commands. The top of the file says how to connect it.
 - **Pipeline vs Google reference:** `tests/compare_reference.py tests/data/<image>` compares this pipeline's landmarks with the official MediaPipe Tasks output.
   - `pose.jpg`: median error 2.6% of torso length.
-  - `portrait.jpg`: face mesh median error 0.7% of eye distance (the older 468-point model was 3.5%). Blendshape scores differ from Google's by 0.014 on average.
+  - `portrait.jpg`: face mesh median error 1.1% of eye distance. Blendshape scores differ from Google's by 0.011 on average. The script still ends with `MISMATCH` for this photo: the legs are outside the picture, so both trackers guess them and the body error is 7.5%. Use `pose.jpg` for the body.
 - **Qt review:** the code was reviewed with the Qt Company `qt-cmake-project` and `qt-cpp-review` agent skills, installed in `.claude/skills/`.
 
 ## Known limits
