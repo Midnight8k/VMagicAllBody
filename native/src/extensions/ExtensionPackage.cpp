@@ -1,7 +1,12 @@
 #include "extensions/ExtensionPackage.h"
 
+#include "extensions/ManifestFields.h"
+#include "extensions/ThemeFile.h"
+
+#include <QBuffer>
 #include <QDir>
 #include <QFileInfo>
+#include <QImageReader>
 #include <QSet>
 #include <QStringDecoder>
 
@@ -20,6 +25,8 @@ namespace {
 const QString kManifestName = QStringLiteral("manifest.json");
 const QString kDownloadMark = QStringLiteral(":Zone.Identifier"); // the NTFS stream Windows keeps the mark in
 constexpr qint64 kMaxDownloadMark = 64 * 1024;
+constexpr qint64 kMaxIconBytes = 4 * 1024 * 1024;
+constexpr int kMaxIconSide = 1024; // larger pictures are not even decoded
 constexpr unsigned kUnixTypeMask = 0170000;
 constexpr unsigned kUnixLink = 0120000;
 
@@ -37,6 +44,16 @@ size_t writePiece(void *opaque, mz_uint64, const void *data, size_t size)
 }
 
 } // namespace
+
+QPixmap readExtensionIcon(QIODevice &device)
+{
+    QImageReader reader(&device, "png"); // whatever it calls itself
+    reader.setAutoDetectImageFormat(false);
+    const QSize size = reader.size();
+    if (!size.isValid() || size.width() > kMaxIconSide || size.height() > kMaxIconSide)
+        return {};
+    return QPixmap::fromImage(reader.read());
+}
 
 struct ExtensionPackage::Zip
 {
@@ -88,6 +105,11 @@ std::unique_ptr<ExtensionPackage> ExtensionPackage::open(const QString &path, co
                                                   [&](const Entry &entry) { return entry.path == needed; }))
                 fail(QStringLiteral("manifest.json names \"%1\", which is not in the package").arg(needed));
         }
+        const auto reader = [&package](const QString &file, qint64 maxBytes) { return package->readFile(file, maxBytes); };
+        const auto themes = ThemeFile::readAll(*package->m_manifest, reader, language, &problem);
+        if (!themes)
+            fail(problem);
+        package->m_themes = *themes;
     } catch (const std::runtime_error &e) {
         if (error)
             *error = QString::fromUtf8(e.what());
@@ -179,19 +201,36 @@ void ExtensionPackage::readNames(const Limits &limits)
 
 QByteArray ExtensionPackage::readManifest()
 {
-    const auto entry = std::find_if(m_files.cbegin(), m_files.cend(), [](const Entry &e) { return e.path == kManifestName; });
-    if (entry == m_files.cend())
+    if (std::none_of(m_files.cbegin(), m_files.cend(), [](const Entry &e) { return e.path == kManifestName; }))
         fail(QStringLiteral("there is no manifest.json at its top level"));
-    QByteArray json;
-    Writer writer = [&json](const void *data, size_t size) {
-        if (json.size() + static_cast<qint64>(size) > ExtensionManifest::kMaxBytes)
+    const auto json = readFile(kManifestName, ExtensionManifest::kMaxBytes);
+    if (!json)
+        fail(QStringLiteral("manifest.json is damaged or larger than %1 KB").arg(ExtensionManifest::kMaxBytes / 1024));
+    return *json;
+}
+
+std::optional<QByteArray> ExtensionPackage::readFile(const QString &path, qint64 maxBytes)
+{
+    const auto entry = std::find_if(m_files.cbegin(), m_files.cend(), [&path](const Entry &e) { return e.path == path; });
+    if (entry == m_files.cend())
+        return std::nullopt;
+    QByteArray contents;
+    Writer writer = [&contents, maxBytes](const void *data, size_t size) {
+        if (contents.size() + static_cast<qint64>(size) > maxBytes)
             return false;
-        json.append(static_cast<const char *>(data), static_cast<qsizetype>(size));
+        contents.append(static_cast<const char *>(data), static_cast<qsizetype>(size));
         return true;
     };
     if (!m_zip->extract(entry->index, writer))
-        fail(QStringLiteral("manifest.json is damaged or larger than %1 KB").arg(ExtensionManifest::kMaxBytes / 1024));
-    return json;
+        return std::nullopt;
+    return contents;
+}
+
+QPixmap ExtensionPackage::icon()
+{
+    QByteArray png = m_manifest->icon.isEmpty() ? QByteArray() : readFile(m_manifest->icon, kMaxIconBytes).value_or(QByteArray());
+    QBuffer buffer(&png);
+    return readExtensionIcon(buffer);
 }
 
 bool ExtensionPackage::unpack(const QString &folder, const std::atomic_bool &cancelled, QString *error)

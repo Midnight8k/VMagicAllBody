@@ -543,13 +543,21 @@ void WidgetsTest::keyboardShowsToolTips()
     focusBy(Qt::MouseFocusReason);
     QTest::qWait(900);
     QVERIFY(!QToolTip::isVisible());
-    button.activateWindow();
-    QTest::qWait(100); // becoming the active window moves the focus as well
-    button.setFocus(Qt::TabFocusReason);
-    if (!button.hasFocus())
+    // Another window, such as one of a test that runs at the same time, may take the keyboard away before the
+    // tip is due. Then there must be none, so this tries again.
+    bool interrupted = false;
+    connect(qApp, &QApplication::focusChanged, &button, [&interrupted] { interrupted = true; });
+    constexpr int kTries = 10;
+    for (int i = 0; i < kTries && !QToolTip::isVisible(); ++i) {
+        button.activateWindow();
+        QTest::qWait(100); // becoming the active window moves the focus as well
+        button.setFocus(Qt::TabFocusReason);
+        interrupted = !button.hasFocus();
+        focusBy(Qt::TabFocusReason);
+        QVERIFY(QTest::qWaitFor([&interrupted] { return QToolTip::isVisible() || interrupted; }));
+    }
+    if (!QToolTip::isVisible())
         QSKIP("Another window has the keyboard");
-    focusBy(Qt::TabFocusReason);
-    QTRY_VERIFY(QToolTip::isVisible());
     QCOMPARE(QToolTip::text(), QStringLiteral("What it does"));
     QTest::keyClick(&button, Qt::Key_Escape);
     QTRY_VERIFY(!QToolTip::isVisible());

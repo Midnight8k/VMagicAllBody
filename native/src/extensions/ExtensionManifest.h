@@ -58,7 +58,9 @@ struct ExtensionManifest
     QString icon;     // path inside the extension, or empty
     int api = kApiVersion;
     QVersionNumber minAppVersion;
-    QString program; // path of an .exe inside the extension
+    // Either a program, or themes, which are data only.
+    QString program;    // path of an .exe inside the extension
+    QStringList themes; // paths of theme files inside the extension
     QStringList arguments;
     ExtensionPermissions permissions;
     QList<ExtensionSetting> settings;
@@ -71,12 +73,9 @@ struct ExtensionManifest
     static std::optional<ExtensionManifest> load(const QString &folder, const QString &language, const QVersionNumber &appVersion,
                                                  QString *error);
 
+    bool hasProgram() const { return !program.isEmpty(); }
     QJsonObject defaultSettings() const;
     // One valid value for every setting: from `values` where it fits, else the default. For values that were
     // saved earlier, perhaps with another version of the extension.
     QJsonObject checkedSettings(const QJsonObject &values) const;
 };
-
-// Whether `path` names a file inside a folder and nothing else: relative, "/" separators, no "..", no drive
-// or stream (":"), no Windows device names, no part that ends in a dot or space.
-bool isSafeRelativePath(const QString &path);

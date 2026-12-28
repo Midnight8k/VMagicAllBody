@@ -64,12 +64,32 @@
             <translation>Redefinir</translation>
         </message>
         <message>
-            <source>Go back to the Windows theme, font and text size.</source>
-            <translation>Voltar ao tema, à fonte e ao tamanho do texto do Windows.</translation>
+            <source>Go back to the standard theme and to the light or dark mode, font and text size of Windows.</source>
+            <translation>Voltar ao tema padrão e ao modo claro ou escuro, à fonte e ao tamanho do texto do Windows.</translation>
         </message>
         <message>
             <source>Use Windows setting (%1%)</source>
             <translation>Usar a configuração do Windows (%1%)</translation>
+        </message>
+        <message>
+            <source>More themes…</source>
+            <translation>Mais temas…</translation>
+        </message>
+        <message>
+            <source>Opens the store.</source>
+            <translation>Abre a loja.</translation>
+        </message>
+        <message>
+            <source>Light or dark</source>
+            <translation>Claro ou escuro</translation>
+        </message>
+        <message>
+            <source>Standard</source>
+            <translation>Padrão</translation>
+        </message>
+        <message>
+            <source>Theme font (%1)</source>
+            <translation>Fonte do tema (%1)</translation>
         </message>
     </context>
     <context>
@@ -220,8 +240,8 @@
             <translation>Alternar o modo do corpo e o rastreamento das mãos, e calibrar</translation>
         </message>
         <message>
-            <source>Extensions are separate programs that work with your avatar.</source>
-            <translation>As extensões são programas separados que trabalham com o seu avatar.</translation>
+            <source>Extensions are separate programs that work with your avatar, or themes that change how the app looks.</source>
+            <translation>As extensões são programas separados que trabalham com o seu avatar, ou temas que mudam a aparência do aplicativo.</translation>
         </message>
         <message>
             <source>Install extension…</source>
@@ -352,6 +372,22 @@
             <translation>Quer:</translation>
         </message>
         <message>
+            <source>Move up</source>
+            <translation>Mover para cima</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>Mover para baixo</translation>
+        </message>
+        <message>
+            <source>Where two extensions move the same part of the avatar, the one higher in the list wins.</source>
+            <translation>Quando duas extensões movem a mesma parte do avatar, vale a que está mais acima na lista.</translation>
+        </message>
+        <message>
+            <source>%1 is now number %2 of %3.</source>
+            <translation>%1 agora é o número %2 de %3.</translation>
+        </message>
+        <message>
             <source>Open log</source>
             <translation>Abrir log</translation>
         </message>
@@ -418,6 +454,26 @@
         <message>
             <source>Off: up to %1 extensions can run at once</source>
             <translation>Desativada: até %1 extensões podem funcionar ao mesmo tempo</translation>
+        </message>
+        <message>
+            <source>Open store</source>
+            <translation>Abrir a loja</translation>
+        </message>
+        <message>
+            <source>It adds these themes:</source>
+            <translation>Ela adiciona estes temas:</translation>
+        </message>
+        <message>
+            <source>It has no program: it can only change how the app looks.</source>
+            <translation>Ela não tem nenhum programa: só pode mudar a aparência do aplicativo.</translation>
+        </message>
+        <message>
+            <source>Remove &quot;%1&quot; and its themes? If you use one of them, the app goes back to its standard look.</source>
+            <translation>Remover &quot;%1&quot; e os temas dela? Se você usa um deles, o aplicativo volta à aparência padrão.</translation>
+        </message>
+        <message>
+            <source>Themes: %1. Choose one in the store or under Appearance.</source>
+            <translation>Temas: %1. Escolha um na loja ou em Aparência.</translation>
         </message>
     </context>
     <context>
@@ -675,8 +731,8 @@ OBS: adicione uma Captura de janela de "VMagic All Body avatar" e defina o Méto
             <translation>Aparência</translation>
         </message>
         <message>
-            <source>Light or dark, high contrast, font and text size. (Ctrl+,)</source>
-            <translation>Claro ou escuro, alto contraste, fonte e tamanho do texto. (Ctrl+,)</translation>
+            <source>Theme, light or dark, high contrast, font and text size. (Ctrl+,)</source>
+            <translation>Tema, claro ou escuro, alto contraste, fonte e tamanho do texto. (Ctrl+,)</translation>
         </message>
         <message>
             <source>Text size: %1%</source>
@@ -1164,6 +1220,14 @@ pose %3 ms · mãos %4 ms · rosto %5 ms</translation>
             <source>Extensions</source>
             <translation>Extensões</translation>
         </message>
+        <message>
+            <source>Store</source>
+            <translation>Loja</translation>
+        </message>
+        <message>
+            <source>Themes and other extras for the app.</source>
+            <translation>Temas e outros extras para o aplicativo.</translation>
+        </message>
     </context>
     <context>
         <name>MicrophoneInput</name>
@@ -1197,6 +1261,92 @@ pose %3 ms · mãos %4 ms · rosto %5 ms</translation>
         <message>
             <source>Drag to orbit, scroll to zoom. Green = face direction.</source>
             <translation>Arraste para girar, use a roda do mouse para dar zoom. Verde = direção do rosto.</translation>
+        </message>
+    </context>
+    <context>
+        <name>StoreDialog</name>
+        <message>
+            <source>Store</source>
+            <translation>Loja</translation>
+        </message>
+        <message>
+            <source>Extras for VMagic All Body. They came with the app, so nothing is downloaded.</source>
+            <translation>Extras para o VMagic All Body. Eles vieram com o aplicativo, então nada é baixado.</translation>
+        </message>
+        <message>
+            <source>The store is empty. Installing the app again brings its extras back.</source>
+            <translation>A loja está vazia. Instalar o aplicativo de novo traz os extras de volta.</translation>
+        </message>
+        <message>
+            <source>%1 by %2</source>
+            <translation>%1 por %2</translation>
+        </message>
+        <message>
+            <source>Remove…</source>
+            <translation>Remover…</translation>
+        </message>
+        <message>
+            <source>This is a second copy of the app. Install extensions in the first one.</source>
+            <translation>Esta é uma segunda cópia do aplicativo. Instale as extensões na primeira.</translation>
+        </message>
+        <message>
+            <source>Update</source>
+            <translation>Atualizar</translation>
+        </message>
+        <message>
+            <source>Repair</source>
+            <translation>Reparar</translation>
+        </message>
+        <message>
+            <source>Install</source>
+            <translation>Instalar</translation>
+        </message>
+        <message>
+            <source>Installing…</source>
+            <translation>Instalando…</translation>
+        </message>
+        <message>
+            <source>Installed, version %1</source>
+            <translation>Instalado, versão %1</translation>
+        </message>
+        <message>
+            <source>Installed</source>
+            <translation>Instalado</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThemeGallery</name>
+        <message>
+            <source>High contrast is on, so a theme only changes the font.</source>
+            <translation>O alto contraste está ativado, então um tema só muda a fonte.</translation>
+        </message>
+        <message>
+            <source>Standard</source>
+            <translation>Padrão</translation>
+        </message>
+        <message>
+            <source>The app&apos;s own look, in your Windows colours.</source>
+            <translation>A aparência própria do aplicativo, nas cores do seu Windows.</translation>
+        </message>
+        <message>
+            <source>Preview of %1</source>
+            <translation>Prévia de %1</translation>
+        </message>
+        <message>
+            <source>%1 is in use.</source>
+            <translation>%1 está em uso.</translation>
+        </message>
+        <message>
+            <source>Use %1</source>
+            <translation>Usar %1</translation>
+        </message>
+        <message>
+            <source>In use</source>
+            <translation>Em uso</translation>
+        </message>
+        <message>
+            <source>Use</source>
+            <translation>Usar</translation>
         </message>
     </context>
     <context>

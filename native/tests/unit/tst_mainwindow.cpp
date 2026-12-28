@@ -6,6 +6,7 @@
 #include "app/AvatarView.h"
 #include "app/AvatarWindow.h"
 #include "app/CameraPreview.h"
+#include "app/Language.h"
 #include "app/MainWindow.h"
 #include "app/SkeletonView.h"
 #include "app/Theme.h"
@@ -26,6 +27,7 @@
 #include <QFileDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QNetworkDatagram>
@@ -41,6 +43,8 @@
 #include <QStatusBar>
 #include <QTabBar>
 #include <QUdpSocket>
+#include <QWebSocket>
+#include <QtEndian>
 
 using namespace TestSupport;
 
@@ -84,6 +88,7 @@ private slots:
     void correctsTheImage();
     void showsErrorsUntilTheyAreGone();
     void sendsVmc();
+    void extensionsMoveTheAvatar();
     void movesTheMouthWithTheVoice();
     void calibratesVowels();
     void restoresTheSettings();
@@ -307,13 +312,36 @@ void MainWindowTest::themeAndLanguage()
     theme->setCurrentText(QStringLiteral("Dark"));
     QVERIFY(Theme::instance().tokens().dark);
     m_window->m_appearance->close();
-    answerMessageBox(QStringLiteral("Later"));
-    comboWith(QStringLiteral("Español"))->setCurrentText(QStringLiteral("Español"));
-    QCOMPARE(QSettings().value(QStringLiteral("general/language")).toString(), QStringLiteral("es"));
-    QVERIFY(m_window->isVisible());
-    answerMessageBox(QStringLiteral("Later"));
-    comboWith(QStringLiteral("Español"))->setCurrentIndex(0);
-    QVERIFY(!QSettings().contains(QStringLiteral("general/language")));
+
+    // The language button has the name of the language on the screen and a globe, in every theme.
+    auto *language = withText<QPushButton>(QStringLiteral("English"));
+    QVERIFY(!language->icon().isNull());
+    auto choose = [language](const QString &name) {
+        for (QAction *action : language->menu()->actions()) {
+            if (action->text() == name)
+                return action->trigger();
+        }
+        qFatal("no language %s", qPrintable(name));
+    };
+    const QString key = QStringLiteral("general/language");
+    for (const char *name : {"Português (Brasil)", "Español", "Français", "日本語", "简体中文"}) {
+        QSettings().remove(key);
+        answerMessageBox(QStringLiteral("Later"));
+        choose(QString::fromUtf8(name));
+        QTRY_VERIFY(QSettings().contains(key));
+        QVERIFY(m_window->isVisible());
+    }
+    QCOMPARE(savedUiLanguage(), QStringLiteral("zh_CN"));
+    choose(QStringLiteral("English")); // on the screen already: there is no question
+    QTRY_COMPARE(savedUiLanguage(), QStringLiteral("en"));
+    QCoreApplication::processEvents();
+    QVERIFY(!QApplication::activeModalWidget());
+    QSettings().remove(key);
+    if (resolveUiLanguage(QString()) != currentUiLanguage())
+        answerMessageBox(QStringLiteral("Later"));
+    saveUiLanguage(QStringLiteral("es"));
+    choose(QStringLiteral("Use Windows setting"));
+    QTRY_VERIFY(!QSettings().contains(key));
 }
 
 void MainWindowTest::textSizeKeys()
@@ -688,6 +716,56 @@ void MainWindowTest::sendsVmc()
     QVERIFY(receiver.receiveDatagram().data().contains("/VMC/Ext/"));
     m_window->m_vmcCheck->click();
     m_window->m_vmcPortSpin->setValue(VmcSender::kDefaultPort);
+}
+
+// What an extension does shows on the avatar and goes out over VMC, but never gets into the tracking.
+void MainWindowTest::extensionsMoveTheAvatar()
+{
+    ExtensionServer &server = *m_window->m_extensions;
+    QVERIFY(server.start(nullptr));
+    ExtensionManifest manifest;
+    manifest.id = QStringLiteral("com.example.wave");
+    manifest.permissions = ExtensionPermission::PoseWrite;
+    const auto remove = qScopeGuard([&] { server.removeExtension(manifest.id); });
+    const QString token = server.addExtension(manifest, ExtensionPermission::PoseWrite);
+    QWebSocket extension;
+    QSignalSpy answers(&extension, &QWebSocket::textMessageReceived);
+    extension.open(QUrl(server.url()));
+    QTRY_COMPARE(extension.state(), QAbstractSocket::ConnectedState);
+    extension.sendTextMessage(QStringLiteral(R"({"type":"hello","api":1,"token":"%1"})").arg(token));
+    QTRY_COMPARE(answers.size(), 1);
+
+    QUdpSocket receiver;
+    QVERIFY(receiver.bind(QHostAddress::LocalHost));
+    m_window->m_vmcPortSpin->setValue(receiver.localPort());
+    m_window->m_vmcCheck->click();
+    const auto stopVmc = qScopeGuard([&] {
+        m_window->m_vmcCheck->click();
+        m_window->m_vmcPortSpin->setValue(VmcSender::kDefaultPort);
+    });
+    float joy = -1.0f; // kept, as QTRY_COMPARE asks once more when it has seen what it wants
+    const auto joySent = [&] { // the newest value of the "Joy" blend shape
+        while (receiver.hasPendingDatagrams()) {
+            const QByteArray data = receiver.receiveDatagram().data();
+            const qsizetype name = data.indexOf(QByteArray("Joy\0", 4));
+            if (name >= 0)
+                joy = qFromBigEndian<float>(data.constData() + name + 4);
+        }
+        return joy;
+    };
+    const auto turn = [&] { // of the neck, in the rig
+        return std::abs(m_window->m_rig.localRotation(Bone::Neck).z());
+    };
+    QTRY_VERIFY(turn() < 0.05f);
+    QTRY_COMPARE(joySent(), 0.0f);
+    extension.sendTextMessage(QStringLiteral(R"({"type":"setPose","bones":{"Neck":[0,0,1,0]},"holdMs":5000})"));
+    extension.sendTextMessage(QStringLiteral(R"({"type":"setExpressions","values":{"happy":1},"holdMs":5000})"));
+    QTRY_VERIFY(turn() > 0.99f);
+    QTRY_COMPARE(joySent(), 1.0f);
+    QCOMPARE(m_window->m_solver.expressions().happy, 0.0f);
+    extension.abort(); // as if it had crashed: back to the tracked pose long before the hold ends
+    QTRY_VERIFY_WITH_TIMEOUT(turn() < 0.05f, 1500);
+    QTRY_COMPARE(joySent(), 0.0f);
 }
 
 void MainWindowTest::movesTheMouthWithTheVoice()

@@ -50,9 +50,9 @@ FaceTracker::FaceTracker(InferenceContext &context, const QString &landmarkPath,
                          ExecutionDevice device)
     : m_model(context.load(landmarkPath, device))
 {
-    // A tiny model (146 points in, 52 scores out): the CPU runs it faster than a round trip to the GPU.
+    // A tiny model (146 points in, 52 scores out): one CPU thread runs it in well under a millisecond.
     if (!blendshapePath.isEmpty() && QFileInfo::exists(blendshapePath))
-        m_blendshapes = context.load(blendshapePath, ExecutionDevice::Cpu);
+        m_blendshapes = context.load(blendshapePath, ExecutionDevice::Cpu, 1);
 }
 
 std::optional<FaceResult> FaceTracker::process(const RgbView &image, const PoseResult *pose, QString *error)

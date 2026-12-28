@@ -11,12 +11,13 @@ namespace {
 
 const QString kLanguageKey = QStringLiteral("general/language");
 
-constexpr std::array<UiLanguage, 5> kLanguages = {{
+constexpr std::array<UiLanguage, 6> kLanguages = {{
     {"en", "English"},
     {"pt_BR", "Português (Brasil)"},
     {"es", "Español"},
     {"fr", "Français"},
     {"ja", "日本語"},
+    {"zh_CN", "简体中文"},
 }};
 
 bool supported(const QString &code)
@@ -37,6 +38,8 @@ QString matchLocale(QString name)
     const QString language = name.section(QLatin1Char('_'), 0, 0).toLower();
     if (language == QLatin1String("pt"))
         return QStringLiteral("pt_BR"); // the only Portuguese we have
+    if (language == QLatin1String("zh"))
+        return QStringLiteral("zh_CN"); // the only Chinese we have, for Traditional Chinese too ("zh-Hant-TW")
     return supported(language) ? language : QString();
 }
 

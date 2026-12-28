@@ -1,8 +1,10 @@
 #pragma once
 
+#include "app/ThemeLook.h"
 #include "extensions/ExtensionManifest.h"
 
 #include <QFile>
+#include <QPixmap>
 #include <QString>
 #include <QStringList>
 
@@ -36,6 +38,8 @@ public:
     Q_DISABLE_COPY_MOVE(ExtensionPackage)
 
     const ExtensionManifest &manifest() const { return *m_manifest; }
+    const QList<ThemeLook> &themes() const { return m_themes; } // of a package with themes; checked too
+    QPixmap icon(); // null if there is none or it cannot be used
 
     // Writes the files into `folder`, which must not exist yet; on failure it may be left half filled.
     // Programs keep Windows' "downloaded from the internet" mark if the package has it. May run on any thread.
@@ -50,12 +54,17 @@ private:
     void openFile(const QString &path, const Limits &limits);
     void readNames(const Limits &limits);
     QByteArray readManifest();
+    std::optional<QByteArray> readFile(const QString &path, qint64 maxBytes); // nullopt: not there, damaged or larger
 
     QFile m_file;
     std::unique_ptr<Zip> m_zip;
     std::optional<ExtensionManifest> m_manifest;
+    QList<ThemeLook> m_themes;
     QList<Entry> m_files;
     QStringList m_folders;
     QByteArray m_downloadMark; // the file's Zone.Identifier, if any
     qint64 m_maxUnpacked = 0;
 };
+
+// The icon of an extension: a PNG of reasonable size, or null.
+QPixmap readExtensionIcon(QIODevice &device);

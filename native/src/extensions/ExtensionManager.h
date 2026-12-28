@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/ThemeLook.h"
 #include "extensions/ExtensionManifest.h"
 #include "extensions/ExtensionServer.h"
 
@@ -47,6 +48,7 @@ public:
         QString id;
         ExtensionManifest manifest; // empty if Broken
         QString folder;
+        QList<ThemeLook> themes; // of a package with themes: it has no program, so it is always Off
         ExtensionPermissions allowed;
         QJsonObject settings;
         bool developer = false; // loaded from the author's own folder until the app closes
@@ -96,13 +98,20 @@ public:
     // Has every program exit, and ends those that take too long. Must be called before the server goes.
     void shutDown();
 
-    QStringList ids() const; // in the order to show them
+    // In the order to show them. Where two extensions move the same part of the avatar, the first one wins.
+    QStringList ids() const;
     const Info *find(const QString &id) const;
+    // The themes of all packages that the user allowed, and of those loaded from an author's folder.
+    QList<ThemeLook> themes() const;
+    // The same before there is a manager, so that the window opens in the right look.
+    static QList<ThemeLook> installedThemes(const Folders &folders, const QString &language);
     QString logFile(const QString &id) const;
     QString dataFolder(const QString &id) const;
 
     void setOn(const QString &id, bool on); // remembered
     void approve(const QString &id);        // everything its manifest asks for, and switches it on
+    enum class Direction { Up, Down, };
+    void move(const QString &id, Direction direction); // by one place in ids(); remembered
     void setSetting(const QString &id, const QString &key, const QJsonValue &value);
     void pressAction(const QString &id, const QString &key);
 
@@ -117,7 +126,7 @@ public:
     QString token(const QString &id) const; // of a loaded one; works until the app closes
 
 signals:
-    void listChanged();                // added, removed or replaced
+    void listChanged();                // added, removed, replaced or moved
     void changed(const QString &id);   // its state, settings or report
     void installed(const QString &name, const QString &error); // no error: it worked
     void removeFailed(const QString &name, const QString &error);
@@ -126,6 +135,7 @@ private:
     struct Entry;
 
     void readInstalled();
+    void announceList();
     void addInstalled(const QString &id);
     void clearLeftovers();
     void run(Entry &entry);
@@ -151,6 +161,7 @@ private:
     Timing m_timing;
     QThread m_thread; // of the ExtensionProcess objects
     std::map<QString, std::unique_ptr<Entry>> m_entries; // by id
+    QStringList m_order; // as the user arranged them; the others follow by name
     bool m_started = false;
     bool m_shutDown = false;
     bool m_swapping = false;

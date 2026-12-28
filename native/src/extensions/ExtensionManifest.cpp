@@ -1,10 +1,10 @@
 #include "extensions/ExtensionManifest.h"
 
+#include "extensions/ManifestFields.h"
+
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
-#include <QJsonDocument>
-#include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
 
@@ -12,6 +12,8 @@
 #include <cmath>
 #include <stdexcept>
 #include <utility>
+
+using namespace ManifestFields;
 
 namespace {
 
@@ -24,6 +26,7 @@ constexpr int kMaxText = ExtensionSetting::kMaxTextLength; // values of settings
 constexpr int kMaxArguments = 32;
 constexpr int kMaxSettings = 40;
 constexpr int kMaxOptions = 40;
+constexpr int kMaxThemes = 20;
 
 constexpr std::pair<ExtensionPermission, const char *> kPermissions[] = {
     {ExtensionPermission::PoseRead, "pose.read"},
@@ -31,62 +34,12 @@ constexpr std::pair<ExtensionPermission, const char *> kPermissions[] = {
     {ExtensionPermission::AppControl, "app.control"},
 };
 
-// Ends parsing; the message is for the extension's author.
-[[noreturn]] void fail(const QString &message)
-{
-    throw std::runtime_error(message.toStdString());
-}
-
-bool matches(const char *pattern, const QString &text)
-{
-    return QRegularExpression(QRegularExpression::anchoredPattern(QLatin1String(pattern))).match(text).hasMatch();
-}
-
-// Windows keeps these names for devices, whatever follows the first dot.
-bool isDeviceName(const QString &part)
-{
-    static const QRegularExpression device(QStringLiteral("^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?$"),
-                                           QRegularExpression::CaseInsensitiveOption);
-    return device.match(part).hasMatch();
-}
-
-QString text(const QJsonObject &object, const char *key, int maxLength, bool required = true)
-{
-    const QJsonValue value = object.value(QLatin1String(key));
-    if (value.isUndefined() && !required)
-        return {};
-    const QString result = value.toString();
-    if (result.trimmed().isEmpty() || result.size() > maxLength)
-        fail(QStringLiteral("\"%1\" must be a text of 1 to %2 characters").arg(QLatin1String(key)).arg(maxLength));
-    return result;
-}
-
-// One text, or an object with one text per language ("en" required).
-QString localText(const QJsonObject &object, const char *key, const QString &language, int maxLength)
-{
-    const QJsonValue value = object.value(QLatin1String(key));
-    if (!value.isObject())
-        return text(object, key, maxLength);
-    const QJsonObject texts = value.toObject();
-    text(texts, "en", maxLength);
-    const QString code = texts.contains(language) ? language : language.section(QLatin1Char('_'), 0, 0);
-    return texts.contains(code) ? text(texts, qPrintable(code), maxLength) : texts.value(QLatin1String("en")).toString();
-}
-
 QVersionNumber versionNumber(const QJsonObject &object, const char *key)
 {
     const QString value = object.value(QLatin1String(key)).toString();
     if (!matches("\\d{1,6}\\.\\d{1,6}\\.\\d{1,6}", value))
         fail(QStringLiteral("\"%1\" must be a version such as 1.0.0").arg(QLatin1String(key)));
     return QVersionNumber::fromString(value);
-}
-
-double number(const QJsonObject &object, const char *key)
-{
-    const QJsonValue value = object.value(QLatin1String(key));
-    if (!value.isDouble() || !std::isfinite(value.toDouble()))
-        fail(QStringLiteral("\"%1\" must be a number").arg(QLatin1String(key)));
-    return value.toDouble();
 }
 
 void readChoice(const QJsonObject &object, const QString &language, ExtensionSetting &setting)
@@ -169,25 +122,9 @@ ExtensionPermissions readPermissions(const QJsonValue &value)
     return permissions;
 }
 
-QString filePath(const QJsonObject &object, const char *key, bool required)
-{
-    const QString path = text(object, key, kMaxPath, required);
-    if (!path.isEmpty() && !isSafeRelativePath(path))
-        fail(QStringLiteral("\"%1\" must be the path of a file inside the extension, with / between folders").arg(QLatin1String(key)));
-    return path;
-}
-
 ExtensionManifest read(const QByteArray &json, const QString &language, const QVersionNumber &appVersion)
 {
-    if (json.size() > ExtensionManifest::kMaxBytes)
-        fail(QStringLiteral("it is larger than %1 KB").arg(ExtensionManifest::kMaxBytes / 1024));
-    QJsonParseError parseError;
-    const QJsonDocument document = QJsonDocument::fromJson(json, &parseError);
-    if (parseError.error != QJsonParseError::NoError)
-        fail(QStringLiteral("not valid JSON: %1 (at byte %2)").arg(parseError.errorString()).arg(parseError.offset));
-    if (!document.isObject())
-        fail(QStringLiteral("it must be a JSON object"));
-    const QJsonObject root = document.object();
+    const QJsonObject root = object(json, ExtensionManifest::kMaxBytes);
     if (root.value(QLatin1String("manifest")).toInt() != 1)
         fail(QStringLiteral("\"manifest\" must be 1"));
 
@@ -206,10 +143,10 @@ ExtensionManifest read(const QByteArray &json, const QString &language, const QV
     if (m.id.size() > kMaxId || !matches("[a-z0-9]+(-+[a-z0-9]+)*(\\.[a-z0-9]+(-+[a-z0-9]+)*)+", m.id))
         fail(QStringLiteral("\"id\" must be like com.example.name: up to %1 lower-case letters, digits, - and dots").arg(kMaxId));
     for (const QString &part : m.id.split(QLatin1Char('.'))) {
-        if (isDeviceName(part))
+        if (isWindowsDeviceName(part))
             fail(QStringLiteral("\"id\" contains \"%1\", a name that Windows keeps for itself").arg(part));
     }
-    m.name = text(root, "name", kMaxName);
+    m.name = localText(root, "name", language, kMaxName);
     m.version = versionNumber(root, "version");
     m.author = text(root, "author", kMaxName);
     m.description = localText(root, "description", language, kMaxDescription);
@@ -218,6 +155,24 @@ ExtensionManifest read(const QByteArray &json, const QString &language, const QV
         && (!url.isValid() || url.host().isEmpty() || (url.scheme() != QLatin1String("https") && url.scheme() != QLatin1String("http"))))
         fail(QStringLiteral("\"homepage\" must be a web address"));
     m.icon = filePath(root, "icon", false);
+
+    // Either a program or themes: what only adds colours and fonts must not be able to run anything.
+    const QJsonValue themes = root.value(QLatin1String("themes"));
+    if (!themes.isUndefined()) {
+        for (const char *key : {"run", "permissions", "settings"}) {
+            if (root.contains(QLatin1String(key)))
+                fail(QStringLiteral("an extension with \"themes\" cannot have \"%1\"").arg(QLatin1String(key)));
+        }
+        const QJsonArray paths = themes.toArray();
+        if (paths.isEmpty() || paths.size() > kMaxThemes)
+            fail(QStringLiteral("\"themes\" must be a list of 1 to %1 theme files").arg(kMaxThemes));
+        for (const QJsonValue &path : paths) {
+            if (path.toString().size() > kMaxPath || !isSafeRelativePath(path.toString()) || m.themes.contains(path.toString()))
+                fail(QStringLiteral("\"themes\" must name different files inside the extension, with / between folders"));
+            m.themes.append(path.toString());
+        }
+        return m;
+    }
 
     const QJsonObject run = root.value(QLatin1String("run")).toObject();
     m.program = filePath(run, "program", true);
@@ -268,18 +223,6 @@ QList<ExtensionPermission> allPermissions()
     for (const auto &entry : kPermissions)
         list.append(entry.first);
     return list;
-}
-
-bool isSafeRelativePath(const QString &path)
-{
-    // Also refuses control characters and what Windows does not allow in names.
-    if (path.isEmpty() || !matches("[^\\x00-\\x1f\\\\:*?\"<>|]+", path))
-        return false;
-    for (const QString &part : path.split(QLatin1Char('/'))) { // an empty part: a leading, trailing or double slash
-        if (part.isEmpty() || part.endsWith(QLatin1Char('.')) || part.endsWith(QLatin1Char(' ')) || isDeviceName(part))
-            return false;
-    }
-    return true;
 }
 
 std::optional<ExtensionManifest> ExtensionManifest::parse(const QByteArray &json, const QString &language,

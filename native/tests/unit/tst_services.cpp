@@ -457,6 +457,9 @@ void ServicesTest::picksTheLanguage()
 {
     QCOMPARE(resolveUiLanguage(QStringLiteral("pt-PT")), QStringLiteral("pt_BR"));
     QCOMPARE(resolveUiLanguage(QStringLiteral("es_MX")), QStringLiteral("es"));
+    QCOMPARE(resolveUiLanguage(QStringLiteral("zh-Hans-CN")), QStringLiteral("zh_CN"));
+    QCOMPARE(resolveUiLanguage(QStringLiteral("zh-SG")), QStringLiteral("zh_CN"));
+    QCOMPARE(resolveUiLanguage(QStringLiteral("zh_TW")), QStringLiteral("zh_CN")); // the only Chinese
     saveUiLanguage(QStringLiteral("ja"));
     QCOMPARE(savedUiLanguage(), QStringLiteral("ja"));
     QCOMPARE(resolveUiLanguage(QString()), QStringLiteral("ja"));

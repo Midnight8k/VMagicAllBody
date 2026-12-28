@@ -4,6 +4,7 @@
 #include "app/AppearanceDialog.h"
 #include "app/AvatarView.h"
 #include "app/AvatarWindow.h"
+#include "app/Backdrop.h"
 #include "app/VowelCalibrationDialog.h"
 #include "audio/MicrophoneInput.h"
 #include "avatar/VrmAvatar.h"
@@ -12,6 +13,7 @@
 #include "app/DropDown.h"
 #include "app/FlowLayout.h"
 #include "app/Language.h"
+#include "app/LookIcon.h"
 #include "app/RemoteControl.h"
 #include "app/SkeletonView.h"
 #include "app/Theme.h"
@@ -20,8 +22,10 @@
 #include "extensions/ExtensionServer.h"
 #include "extensions/ExtensionManager.h"
 #include "extensions/ExtensionsPage.h"
+#include "extensions/StoreDialog.h"
 #include "output/VmcSender.h"
 
+#include <QMenu>
 #include <QMessageBox>
 #include <QProcess>
 #include <QTimer>
@@ -30,6 +34,7 @@
 #include <QBoxLayout>
 #include <QResizeEvent>
 #include <QAbstractItemView>
+#include <QActionGroup>
 #include <QApplication>
 #include <QAudioDevice>
 #include <QButtonGroup>
@@ -160,6 +165,7 @@ constexpr int kViewportDefaultWidth = 880;
 constexpr int kChipRows = 2;
 constexpr double kMaxScaleSideBySide = 1.25; // text size up to which the status fits beside the chips
 constexpr int kViewportBorder = 3; // the widest focus ring
+constexpr int kViewportInkBorder = 7;
 constexpr int kWindowWidth = 1320;
 constexpr int kWindowHeight = 860;
 
@@ -271,7 +277,9 @@ public:
         QFont bold = font();
         bold.setWeight(QFont::DemiBold);
         const int extra = QFontMetrics(bold).horizontalAdvance(text()) - fontMetrics().horizontalAdvance(text());
-        return QPushButton::sizeHint() + QSize(std::max(0, extra), 0);
+        // Not as min-width in the style sheet: that would replace minimumSizeHint(), and long names were cut off.
+        constexpr int kMinWidth = 120;
+        return (QPushButton::sizeHint() + QSize(std::max(0, extra), 0)).expandedTo({kMinWidth, 0});
     }
     QSize minimumSizeHint() const override { return sizeHint(); }
 };
@@ -358,6 +366,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_extensions, &ExtensionServer::handTrackingRequested, this, &MainWindow::setSeatedHands);
     connect(m_extensions, &ExtensionServer::calibrateRequested, this, &MainWindow::calibrate);
     m_extensionManager = new ExtensionManager(*m_extensions, currentUiLanguage(), ExtensionManager::Folders::standard(), this);
+    connect(m_extensionManager, &ExtensionManager::listChanged, this,
+            [this] { Theme::instance().setLooks(m_extensionManager->themes()); });
     // Right after a restart (language change) the previous instance may still hold the port for a moment:
     // keep trying for a few seconds.
     auto listenRemote = std::make_shared<std::function<void(int)>>();
@@ -428,6 +438,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_viewStack->addWidget(m_poppedOutPage);
     // Layout (Fluent 2): command bar with the primary actions, the avatar viewport, and a status strip on
     // the left; settings split into pages on the right.
+    new Backdrop(this); // owned by the window
     auto *root = new QWidget;
     root->setObjectName(QStringLiteral("appRoot"));
     auto *rootLayout = new QHBoxLayout(root);
@@ -452,6 +463,11 @@ MainWindow::MainWindow(QWidget *parent)
         repolish(viewport);
     });
     viewportLayout->addWidget(m_viewStack);
+    connect(&Theme::instance(), &Theme::changed, viewportLayout, [viewportLayout] {
+        const bool drawn = Theme::instance().look().style == LookStyle::Sketch; // its lines need more room
+        const int margin = drawn ? kViewportInkBorder : kViewportBorder;
+        viewportLayout->setContentsMargins(margin, margin, margin, margin);
+    });
     QWidget *commandBar = buildCommandBar();
     QWidget *statusStrip = buildStatusStrip();
     for (QWidget *bar : {commandBar, statusStrip})
@@ -469,13 +485,14 @@ MainWindow::MainWindow(QWidget *parent)
     root->setFocusPolicy(Qt::ClickFocus); // clicking empty space also takes focus off controls
     root->setFocus();
     resize(kWindowWidth, kWindowHeight);
-    // Larger text gets a wider settings panel; otherwise the panel stays as wide as the user made it.
+    // Larger or wider text gets a wider settings panel; otherwise the panel stays as wide as the user made it.
     auto fitSettings = [splitter, settings, scale = 1.0]() mutable {
-        const double now = Theme::instance().textScale();
+        const Theme &theme = Theme::instance();
+        const double now = theme.textWidth();
         if (now == scale)
             return;
         scale = now;
-        settings->setMinimumWidth(static_cast<int>(kSettingsMinWidth * std::min(now, kSettingsMinWidthMaxScale)));
+        settings->setMinimumWidth(static_cast<int>(kSettingsMinWidth * std::min(theme.textScale(), kSettingsMinWidthMaxScale) * now / theme.textScale()));
         const int total = splitter->width();
         const int width = static_cast<int>(std::min(kSettingsDefaultWidth * now, total * kSettingsMaxShare));
         splitter->setSizes({total - width, width});
@@ -613,11 +630,25 @@ void MainWindow::bringAvatarBack()
 
 void MainWindow::showAppearance()
 {
-    if (!m_appearance)
+    if (!m_appearance) {
         m_appearance = new AppearanceDialog(this);
+        connect(m_appearance, &AppearanceDialog::storeRequested, this, &MainWindow::showStore);
+    }
     m_appearance->show(); // not modal: the main window shows every change
     m_appearance->raise();
     m_appearance->activateWindow();
+}
+
+void MainWindow::showStore()
+{
+    if (!m_store) {
+        m_store = new StoreDialog(*m_extensionManager, StoreDialog::standardFolder(), currentUiLanguage(), this);
+        connect(m_store, &StoreDialog::installRequested, m_extensionsPage, &ExtensionsPage::installFromStore);
+        connect(m_store, &StoreDialog::removeRequested, m_extensionsPage, &ExtensionsPage::askToRemove);
+    }
+    m_store->show(); // not modal: the main window shows every theme
+    m_store->raise();
+    m_store->activateWindow();
 }
 
 void MainWindow::bringToFront()
@@ -666,6 +697,7 @@ void MainWindow::updateViewMode()
     m_viewStack->setCurrentWidget(page);
     m_popOutButton->setEnabled(poppedOut || m_avatarView->hasAvatar());
     m_popOutButton->setText(poppedOut ? tr("Bring avatar back") : tr("Pop out avatar"));
+    setLookIcon(m_popOutButton, poppedOut ? LookIcon::BringBack : LookIcon::PopOut);
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent *event)
@@ -788,9 +820,13 @@ QWidget *MainWindow::buildCommandBar()
     });
 
     auto *appearanceButton = new QPushButton(tr("Appearance"));
-    appearanceButton->setToolTip(tr("Light or dark, high contrast, font and text size. (Ctrl+,)"));
+    appearanceButton->setToolTip(tr("Theme, light or dark, high contrast, font and text size. (Ctrl+,)"));
     connect(appearanceButton, &QPushButton::clicked, this, &MainWindow::showAppearance);
     connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Comma), this), &QShortcut::activated, this, &MainWindow::showAppearance);
+    auto *storeButton = new QPushButton(tr("Store"));
+    storeButton->setToolTip(tr("Themes and other extras for the app."));
+    connect(storeButton, &QPushButton::clicked, this, &MainWindow::showStore);
+    auto *languageButton = buildLanguageButton();
     // Text size, with the keys that web browsers use.
     auto stepOnKeys = [this](const QKeySequence &keys, int direction) {
         connect(new QShortcut(keys, this), &QShortcut::activated, this, [this, direction] {
@@ -813,7 +849,62 @@ QWidget *MainWindow::buildCommandBar()
     layout->setTrailing();
     layout->addWidget(m_popOutButton);
     layout->addWidget(appearanceButton);
+    layout->addWidget(storeButton);
+    layout->addWidget(languageButton);
+    setLookIcon(m_startButton, LookIcon::Camera);
+    setLookIcon(m_fullBodyButton, LookIcon::WholeBody);
+    setLookIcon(m_seatedButton, LookIcon::UpperBody);
+    setLookIcon(m_seatedHandsButton, LookIcon::Hand);
+    setLookIcon(m_popOutButton, LookIcon::PopOut);
+    setLookIcon(appearanceButton, LookIcon::Appearance);
+    setLookIcon(storeButton, LookIcon::Store);
     return bar;
+}
+
+// Shows the language's own name and a globe, so that whoever ended up in a language they cannot read finds it.
+QPushButton *MainWindow::buildLanguageButton()
+{
+    auto *button = new QPushButton;
+    auto *menu = new QMenu(button);
+    auto *choices = new QActionGroup(menu);
+    const QString saved = savedUiLanguage();
+    auto add = [&](const QString &text, const QString &code) {
+        QAction *action = menu->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(code == saved);
+        choices->addAction(action);
+        // Once the menu has closed: chooseLanguage() may open a message box.
+        connect(action, &QAction::triggered, this, [this, code] { chooseLanguage(code); }, Qt::QueuedConnection);
+    };
+    add(tr("Use Windows setting"), QString());
+    menu->addSeparator();
+    for (const UiLanguage &language : uiLanguages()) {
+        const QString name = QString::fromUtf8(language.nativeName);
+        add(name, QString::fromLatin1(language.code));
+        if (currentUiLanguage() == QLatin1String(language.code))
+            button->setText(name);
+    }
+    button->setMenu(menu);
+    button->setToolTip(tr("Language"));
+    button->setAccessibleName(QStringLiteral("%1: %2").arg(tr("Language"), button->text()));
+    setLookIcon(button, LookIcon::Language);
+    return button;
+}
+
+void MainWindow::chooseLanguage(const QString &code)
+{
+    saveUiLanguage(code);
+    if (resolveUiLanguage(QString()) == currentUiLanguage())
+        return; // it is the one on the screen
+    // The interface is built once, at start-up.
+    QMessageBox ask(QMessageBox::Question, tr("Language"), tr("The new language is used after the app restarts. Restart now?"),
+                    QMessageBox::NoButton, this);
+    QPushButton *restart = ask.addButton(tr("Restart now"), QMessageBox::AcceptRole);
+    ask.addButton(tr("Later"), QMessageBox::RejectRole);
+    ask.exec();
+    if (ask.clickedButton() == restart
+        && QProcess::startDetached(QCoreApplication::applicationFilePath(), {QStringLiteral("--after-restart")}))
+        close();
 }
 
 QWidget *MainWindow::buildStatusStrip()
@@ -928,24 +1019,6 @@ QWidget *MainWindow::buildSettings()
         page->addWidget(m_avatarLabel);
         page->addWidget(buttons);
         page->addWidget(m_showSkeletonCheck);
-        // Interface language: takes effect after a restart (the interface is built once, at start-up).
-        auto *languageCombo = new DropDown;
-        languageCombo->addItem(tr("Use Windows setting"), QString());
-        for (const UiLanguage &language : uiLanguages())
-            languageCombo->addItem(QString::fromUtf8(language.nativeName), QString::fromLatin1(language.code));
-        languageCombo->setCurrentIndex(std::max(0, languageCombo->findData(savedUiLanguage())));
-        connect(languageCombo, &QComboBox::currentIndexChanged, this, [this, languageCombo] {
-            saveUiLanguage(languageCombo->currentData().toString());
-            QMessageBox ask(QMessageBox::Question, tr("Language"),
-                            tr("The new language is used after the app restarts. Restart now?"), QMessageBox::NoButton, this);
-            QPushButton *restart = ask.addButton(tr("Restart now"), QMessageBox::AcceptRole);
-            ask.addButton(tr("Later"), QMessageBox::RejectRole);
-            ask.exec();
-            if (ask.clickedButton() == restart && QProcess::startDetached(QCoreApplication::applicationFilePath(),
-                                                                          {QStringLiteral("--after-restart")}))
-                close();
-        });
-        addField(page, tr("Language"), languageCombo);
 
         // Happy and sad faces (face blendshape model), relative to the user's relaxed face.
         {
@@ -1297,6 +1370,7 @@ QWidget *MainWindow::buildSettings()
     {
         QVBoxLayout *page = addPage(tr("Extensions"), tr("Extensions"));
         m_extensionsPage = new ExtensionsPage(*m_extensionManager, *m_extensions, currentUiLanguage());
+        connect(m_extensionsPage, &ExtensionsPage::storeRequested, this, &MainWindow::showStore);
         page->addWidget(m_extensionsPage);
         page->addStretch(1);
     }
@@ -1506,6 +1580,7 @@ void MainWindow::setCameraState(CameraState state)
     if (!m_startButton)
         return;
     m_startButton->setText(state == CameraState::Stopped ? tr("Start camera") : tr("Stop camera"));
+    setLookIcon(m_startButton, state == CameraState::Stopped ? LookIcon::Camera : LookIcon::Stop);
     // A disabled button loses the focus to its neighbour; give it back, or the next Space presses that one.
     if (state == CameraState::Starting && m_startButton->hasFocus()) {
         m_startButton->setEnabled(false);
@@ -1706,7 +1781,9 @@ void MainWindow::onFrameProcessed(const QImage &preview, const TrackingFrame &fr
     m_preview->setFrame(preview, frame);
     const qint64 now = m_clock.nsecsElapsed();
     const float dt = m_lastSolveNs ? static_cast<float>(now - m_lastSolveNs) / 1.0e9f : 1.0f / 30.0f;
+    const HumanoidRig shown = m_rig;
     m_solver.solve(&frame, dt, m_solverOptions);
+    m_rig = shown; // the skeleton view may be drawn before the next tick, which writes the whole rig again
     m_lastSolveNs = now;
     m_lastTimings = frame.timings;
     ++m_framesInWindow;
@@ -1733,9 +1810,13 @@ void MainWindow::onTick()
     std::array<bool, kGateCount> tracked{};
     for (int i = 0; i < kGateCount; ++i)
         tracked[static_cast<size_t>(i)] = m_solver.gateWeight(static_cast<GatePart>(i)) > kGateShownActive;
-    // Extensions cannot change the pose yet, so both stages are the same.
-    for (PoseStage stage : {PoseStage::Tracked, PoseStage::Final})
-        m_extensions->publish(stage, m_rig, m_solver.expressions(), tracked, static_cast<double>(now) / 1.0e9);
+    // Extensions change the rig itself: the solver writes all of it anew at the next tick, so nothing they do
+    // finds its way into the tracking.
+    const double time = static_cast<double>(now) / 1.0e9;
+    Expressions shown = m_solver.expressions();
+    m_extensions->publish(PoseStage::Tracked, m_rig, shown, tracked, time, m_solver.headOffset());
+    m_extensions->applyOverrides(m_rig, shown, dt, m_solver.seatedAmount());
+    m_extensions->publish(PoseStage::Final, m_rig, shown, tracked, time, m_solver.headOffset());
     if (m_mic->isRunning()) {
         const VoiceState &voice = m_mic->voice();
         m_micMeter->setValue(static_cast<int>(std::clamp((voice.loudnessDb - kMeterFloorDb) / -kMeterFloorDb, 0.0f, 1.0f) * 100.0f));
@@ -1748,13 +1829,13 @@ void MainWindow::onTick()
         }
     }
     if (avatarPoppedOut())
-        m_avatarWindow->updatePose(m_rig, m_solver.expressions(), m_solver.seatedAmount(), dt);
+        m_avatarWindow->updatePose(m_rig, shown, m_solver.seatedAmount(), dt);
     else if (m_viewStack->currentWidget() == m_avatarView)
-        m_avatarView->updatePose(m_rig, m_solver.expressions(), m_solver.seatedAmount(), dt);
+        m_avatarView->updatePose(m_rig, shown, m_solver.seatedAmount(), dt);
     if (m_viewStack->currentWidget() == m_skeletonView)
         m_skeletonView->update();
     if (m_vmcCheck->isChecked())
-        m_vmc->send(m_rig, m_solver.expressions(), static_cast<float>(now) / 1.0e9f);
+        m_vmc->send(m_rig, shown, static_cast<float>(now) / 1.0e9f);
 
     if (now - m_fpsWindowStartNs > kStatusInterval.count()) {
         m_trackingFps = static_cast<float>(m_framesInWindow) * 1.0e9f / static_cast<float>(now - m_fpsWindowStartNs);

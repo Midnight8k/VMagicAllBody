@@ -678,6 +678,7 @@ void VrmAvatar::update(const HumanoidRig &rig, const Expressions &e, float dt)
     }
     const int hips = m_human[static_cast<size_t>(boneIndex(Bone::Hips))].node;
     QVector3D delta = (rig.hipsPosition() - m_rigRestHips) * m_hipsScale;
+    m_hipsShiftY = rig.hipsShift().y() * m_hipsScale;
     if (v0)
         delta = QVector3D(-delta.x(), delta.y(), -delta.z());
     m_pose.translation[static_cast<size_t>(hips)] = m_rest.translation[static_cast<size_t>(hips)] + m_hipsParentRestInverse.mapVector(delta);
@@ -739,7 +740,7 @@ float VrmAvatar::hipsHeight() const
 {
     if (m_hipsNode < 0 || static_cast<size_t>(m_hipsNode) >= m_world.size())
         return m_restHipsHeight;
-    return m_world[static_cast<size_t>(m_hipsNode)].column(3).y();
+    return m_world[static_cast<size_t>(m_hipsNode)].column(3).y() - m_hipsShiftY;
 }
 
 void VrmAvatar::parseLookAt(const QJsonObject &vrm)

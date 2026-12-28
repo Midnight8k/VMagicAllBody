@@ -1,6 +1,6 @@
 # Extensions: design
 
-**Status:** steps 1 and 2 of the [build plan](#10-build-plan) are built (26 December 2026); step 3, moving the avatar, is not. Written against version 0.2.0.
+**Status:** all three steps of the [build plan](#10-build-plan) are built (26 December 2026), and so are [themes and the store](#13-themes-and-the-store) (27 December 2026). Written against version 0.2.0. Authors should start with [the guide](../native/extensions/README.md) and [the protocol reference](../native/extensions/PROTOCOL.md).
 
 An extension is a separate program that VMagic All Body installs, starts and stops. It talks to the app over a local WebSocket: it can read the avatar's pose, change it, and use a few of the app's controls.
 
@@ -23,8 +23,8 @@ An extension is a separate program that VMagic All Body installs, starts and sto
 | DLLs loaded into the app | A crash would take the app down, and the core is linked statically into the exe, so a DLL has nothing to link against |
 | Camera images, microphone audio, raw landmarks | Privacy. No first-version use needs them |
 | 3D props, custom avatar expressions by name | `AvatarRenderer` draws one `VrmAvatar`, whose expression slots are a fixed list. Both need their own design |
-| Moving the avatar's hips | Feet would slide or sink without the solver's ground handling |
-| Built-in JavaScript, an online catalogue, automatic updates | Worth adding only if people use extensions |
+| Turning the avatar's hips, or moving them in Full body mode | Feet would slide or sink without the solver's ground handling. Seated, `setPose` can move the whole body with `offset`: the feet are out of view |
+| Built-in JavaScript, an online catalogue, automatic updates | Worth adding only if people use extensions. The [store](#13-themes-and-the-store) offers only what comes with the app |
 
 ## 2. How it fits together
 
@@ -58,15 +58,13 @@ flowchart LR
 ```cpp
 m_solver.tick(dt);
 Expressions shown = m_solver.expressions();
-if (m_extensions) {
-    m_extensions->publish(PoseStage::Tracked, m_rig, shown);
-    m_extensions->applyOverrides(m_rig, shown, dt);
-    m_extensions->publish(PoseStage::Final, m_rig, shown);
-}
+m_extensions->publish(PoseStage::Tracked, m_rig, shown, tracked, time);
+m_extensions->applyOverrides(m_rig, shown, dt);
+m_extensions->publish(PoseStage::Final, m_rig, shown, tracked, time);
 // updatePose() and VmcSender::send() then take `shown` instead of m_solver.expressions()
 ```
 
-Changing `m_rig` in place is safe. `AvatarSolver::tick()` and `solve()` both start by writing every bone, and the hips, from the solver's own state, so an override never feeds back into tracking.
+Changing `m_rig` in place is safe. `AvatarSolver::tick()` and `solve()` both start by writing every bone, and the hips, from the solver's own state, so an override never feeds back into tracking. `solve()` runs between ticks, when a camera frame arrives, so `MainWindow` puts the shown pose back afterwards: the skeleton view could otherwise draw the pose without the extensions for one frame.
 
 ### Threads
 
@@ -133,7 +131,8 @@ The whole package is refused if any of these fail:
 | Programs | `%LOCALAPPDATA%\VMagicAllBody\extensions\<id>\` |
 | The extension's own files | `%LOCALAPPDATA%\VMagicAllBody\extension-data\<id>\` |
 | Output and errors | `%LOCALAPPDATA%\VMagicAllBody\logs\extensions\<id>.log`, 1 MB plus the previous one (`<id>_old.log`) |
-| On/off, approved permissions, order, settings | `HKCU\Software\VMagicAllBody`, under `extensions/<id>` |
+| On/off, approved permissions, settings | `HKCU\Software\VMagicAllBody`, under `extensions/<id>` |
+| Order | One list of ids beside them, `extensions/order`. New extensions go below those the user has moved, by name |
 
 Extensions stay out of the app's own folder: it already has a `plugins` folder for Qt, and `package.ps1` empties the packaged copy.
 
@@ -221,15 +220,17 @@ Messages are JSON text with a `type`. Unknown fields are ignored on both sides. 
 | `settings` | The user changed a setting (all values are sent) |
 | `action` | The user pressed one of its buttons. `key` says which |
 | `shutdown` | It should save and exit |
-| `ok`, `error` | Answers. Errors have a readable `message` and a fixed `code`: `bad_message`, `hello_required`, `unsupported_api`, `bad_token`, `already_connected`, `permission_denied`, `unknown_type`, `bad_value`, `rate_limited`, `message_too_large`, or `not_available` for what this version of the app cannot do yet |
+| `ok`, `error` | Answers. Errors have a readable `message` and a fixed `code`: `bad_message`, `hello_required`, `unsupported_api`, `bad_token`, `already_connected`, `permission_denied`, `unknown_type`, `bad_value`, `rate_limited` or `message_too_large` |
 
 ```json
 { "type": "pose", "stage": "tracked", "time": 1234.567,
   "tracking": { "Head": true, "LeftArm": false },
-  "hips": [0, 0.92, 0],
+  "hips": [0, 0.92, 0], "headOffset": [0.04, -0.01, 0.02],
   "bones": { "Head": [0.01, 0.12, 0, 0.99] },
   "expressions": { "blinkLeft": 0.1, "happy": 0.6 } }
 ```
+
+**`headOffset`** is where the user's head is, in metres from its resting place, or `null`. The seated avatar deliberately stays on its chair, so the bones alone don't tell an extension that the user moved sideways. `AvatarSolver::headOffset()` measures it from the face's place and size in the image, at the joint with the neck, so that turning the head hardly changes it.
 
 **Two stages:** `tracked` is the pose before any extension, `final` is what the avatar shows. An extension that reads and also writes should use `tracked`, or it will react to itself.
 
@@ -256,7 +257,7 @@ These are the app's own axes. VMC uses Unity's, so authors must not copy rotatio
 
 **The 64 KB limit is checked by the app, not by Qt.** When a message exceeds `QWebSocket`'s own limit, Qt 6.10.3 goes on reading the rest of it as if it were new messages. In a test, 65 KB blocked the thread for 2 s and used up all 10,000 window handles of the process. Qt's limit is therefore set to 16 MB, as a last resort only.
 
-A message with an unknown bone, a number that isn't finite or a zero rotation is refused whole. Expressions are clamped to their range and rotations normalised.
+A message with an unknown bone, a number that isn't finite or a zero rotation is refused whole. So is one that turns `Hips`, which section 1 leaves out. An `offset` is limited to 0.2 m along each axis, and counts only as far as the avatar is seated. `HumanoidRig::hipsShift()` keeps it apart from the tracked place of the hips, because the seated camera is aimed by the hips and would otherwise follow the movement and hide it. Expressions are clamped to their range and rotations normalised.
 
 ### Why JSON
 
@@ -288,6 +289,8 @@ Each `setPose` or `setExpressions` replaces what that extension sent before. Bon
 
 - **Nothing sticks.** When the hold runs out, the extension sends `release`, or it disconnects, its effect fades out over 250 ms. New bones fade in over 100 ms.
 - **Motion is smoothed.** Rotations ease toward the newest message in two stages of about 22 ms each. That is what `AvatarSolver::tick` does at the default smoothing to turn 30 camera frames a second into steady motion.
+- **Changing the mode fades too.** `replace` and `add` are blended separately, so going from one to the other has no jump.
+- **It costs little.** Four extensions that each move all bones and expressions take about 9 µs of a 16 ms tick on this PC.
 - **Conflicts have one rule.** Extensions apply from the bottom of the list to the top, so the top one wins. The user can reorder them.
 - **VMC receivers see the result too,** because VMC output comes after this step.
 
@@ -331,7 +334,8 @@ The page is its own class that `MainWindow::buildSettings` adds, because `MainWi
 - **Two examples** in `native/extensions/examples/`, in Python because the repository's tools already use it:
   - **Wave** writes the pose, and uses settings and a button.
   - **Pose recorder** reads the pose and saves it to a CSV file.
-- **`pack_extension.ps1`** checks the manifest and makes the `.vmabext`.
+- **`vmab.py`,** a small module that connects a Python program, so that neither the examples nor authors need extra packages.
+- **`pack_extension.ps1`** makes the `.vmabext`, turning a Python script into a program with PyInstaller if needed. The app itself checks the result, with `--check-extension <file>`: a second set of rules in the script could disagree with it.
 - **A protocol reference** and a JSON schema for the manifest.
 
 ## 10. Build plan
@@ -351,9 +355,9 @@ Each step ends in something that works and can ship on its own.
 - *Move up* and *Move down* come with step 3: until extensions move the avatar, their order changes nothing.
 - *Done when* an extension can be installed, updated, switched off and removed, and ending either program abruptly leaves nothing running.
 
-**Step 3: moving the avatar**
+**Step 3: moving the avatar** (built)
 - `ExtensionLayer`, `setPose`, `setExpressions`, ordering, both examples, the reference and the packing tool.
-- *Done when* the wave blends in and out smoothly in the app and over VMC, and killing it mid-wave returns the arm to tracking.
+- *Done when* the wave blends in and out smoothly in the app and over VMC, and killing it mid-wave returns the arm to tracking. Measured over VMC with the real window: the arm was back 0.24 s after the program was killed.
 
 ### Tests
 
@@ -362,19 +366,55 @@ Each step ends in something that works and can ship on its own.
 | New `tst_extensions` and `tst_extension_install` | Bad manifests; hostile zips (path tricks, bombs, duplicate names); blending, holding and fading; permissions; rate and size limits; a slow reader; restart and shutdown with a small test program |
 | `tst_mainwindow` | The page, and that building a window starts no extension |
 | New `check_extensions.mjs` | The protocol against the running app, like `check_remote_control.mjs` |
-| `check_package.ps1` | Installs, runs and removes the Wave example with the packaged app |
-| By hand | The page in five languages, light and dark, with keyboard and screen reader; tick rate with four extensions reading at 60 per second |
+| `check_package.ps1` | The packaged app accepts a good extension package and refuses a bad one. It installs nothing, because approval can't be skipped |
+| By hand | The page in six languages, light and dark, with keyboard and screen reader; tick rate with four extensions reading at 60 per second |
 
-The new text also needs translating into the four other languages.
+The new text also needs translating into the five other languages.
 
 ## 11. Risks
 
 | Risk | Answer |
 |---|---|
-| A malicious extension harms a user and the app's name | A plain warning, mandatory approval, no built-in catalogue. Code-signing the app would help users tell it apart |
+| A malicious extension harms a user and the app's name | A plain warning, mandatory approval, and a store that offers only what comes with the app. Code-signing the app would help users tell it apart |
 | Antivirus flags bundled Python programs, which is common | Tell authors; make the examples easy to build from source |
 | The protocol becomes hard to change | Keep version 1 small, as here, and call it a preview until step 3 ships |
 
-## 12. Decision needed
+## 12. License
 
-**License.** The repository has no license for the app's own code, so nobody can safely copy the examples or the schema. The suggestion is MIT for `native/extensions/` only, which leaves the rest of the app as it is. It has to be settled before the examples are published, not before step 1.
+`native/extensions/` is under the [MIT license](../native/extensions/LICENSE), so that authors can copy the examples, `vmab.py` and the schema. The rest of the app has no license yet, which reserves all rights to it.
+
+## 13. Themes and the store
+
+### Themes are data, not programs
+
+A package holds either a program (`run`) or themes (`themes`), never both. A theme package cannot ask for permissions or have settings, and the app has nothing of it to run. A theme only names colours, a font, and ways of drawing that the app already knows; [the theme guide](../native/extensions/THEMES.md) has the format.
+
+Style sheets and pictures from themes were left out on purpose: a style sheet can load files and hide controls, and the contrast of a picture is hard to promise. The app draws every style and backdrop itself, so it can check them.
+
+| Class | Job |
+|---|---|
+| `ThemeFile` | Reads and checks theme files |
+| `ThemeLook` | A checked theme, as plain data |
+| `Theme` | Puts a look to use: colours, font and style sheet |
+| `LookPainter`, `ModernStyle` | Draw the controls of the `gloss`, `sketch` and `fluent` styles |
+| `Backdrop` | Draws the picture behind the cards |
+| `StoreDialog`, `ThemeGallery` | The store, and its previews |
+
+**Readable, or refused.** A theme is refused if any text has less than 4.5:1 contrast, or any outline less than 3:1, in the light or in the dark. That includes text on the drawn backdrop. The user's own choices win over a theme: font, text size and high contrast.
+
+**At the start,** `main.cpp` reads the approved themes before the window is made, so that the app does not appear in one look and change to another.
+
+### The store
+
+The store lists every `.vmabext` in the `store` folder beside the app. It works offline and needs no server. Programs from it would still be asked about like any other; themes are installed at once, as they can do no harm.
+
+The first package is the **theme installer**, made from `native/store/theme-installer` by the build:
+
+| Theme | Style, backdrop | Taken from |
+|---|---|---|
+| Frutiger Aero | `gloss`, `sky` | The look of the late 2000s: glass, skies, grass, bubbles, aurorae |
+| Handwritten | `sketch`, `paper` | Hand-drawn interfaces such as PaperCSS, Wired Elements and Excalidraw. Font: Patrick Hand |
+| Windows 11 | `fluent`, `mica` | Sizes and colours of Microsoft's WinUI. Icons come from the PC's own Segoe Fluent Icons font, and the background is the user's wallpaper, blurred. No Microsoft font or picture is shipped |
+| OpenDyslexic | `flat`, `plain` | The OpenDyslexic font on calm colours |
+
+**An online list** could be added to the same window later. It would need a server, signed packages, and a way to report and withdraw them.

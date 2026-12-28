@@ -1,5 +1,6 @@
 #include "app/ToggleSwitch.h"
 
+#include "app/LookPainter.h"
 #include "app/Theme.h"
 
 #include <QEnterEvent>
@@ -153,6 +154,12 @@ void ToggleSwitch::paintEvent(QPaintEvent *)
     }
 
     const bool on = m_position >= 0.5;
+    if (const ThemeLook &look = Theme::instance().look(); look.style != LookStyle::Flat) {
+        LookPainter(p, t, look, static_cast<quint32>(qHash(this)))
+            .toggle(track, m_position, {enabled, m_hovered, isDown(), on, false});
+        paintText(p);
+        return;
+    }
     const QColor accent = enabled ? (m_hovered ? t.accentFillHover : t.accentFill) : t.textDisabled;
     if (on) {
         p.setPen(QPen(accent, 1.0));
@@ -172,8 +179,14 @@ void ToggleSwitch::paintEvent(QPaintEvent *)
     p.setBrush(on ? (enabled ? t.textOnAccent : t.controlFill) : (enabled ? t.textSecondary : t.textDisabled));
     p.drawEllipse(centre, knob / 2.0, knob / 2.0);
 
+    paintText(p);
+}
+
+void ToggleSwitch::paintText(QPainter &p)
+{
+    const ThemeTokens &t = Theme::instance().tokens();
     if (!text().isEmpty()) {
-        p.setPen(enabled ? t.textPrimary : t.textDisabled);
+        p.setPen(isEnabled() ? t.textPrimary : t.textDisabled);
         const QRect textRect(textLeft(), 0, width() - textLeft() - kFocusMargin, height());
         p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextWordWrap | Qt::TextShowMnemonic, text());
     }

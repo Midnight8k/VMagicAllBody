@@ -13,14 +13,14 @@
 namespace {
 
 // CPU fallback: half the logical cores (the camera, UI and solver need the rest), within sane bounds.
-int cpuIntraOpThreads()
+int defaultCpuThreads()
 {
     constexpr int kMinThreads = 1;
     constexpr int kMaxThreads = 8;
     return std::clamp(QThread::idealThreadCount() / 2, kMinThreads, kMaxThreads);
 }
 
-Ort::Session createSession(Ort::Env &env, const QString &path, ExecutionDevice device)
+Ort::Session createSession(Ort::Env &env, const QString &path, ExecutionDevice device, int cpuThreads)
 {
     Ort::SessionOptions options;
     options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
@@ -30,7 +30,7 @@ Ort::Session createSession(Ort::Env &env, const QString &path, ExecutionDevice d
         options.SetExecutionMode(ExecutionMode::ORT_SEQUENTIAL);
         Ort::ThrowOnError(OrtSessionOptionsAppendExecutionProvider_DML(options, 0));
     } else {
-        options.SetIntraOpNumThreads(cpuIntraOpThreads());
+        options.SetIntraOpNumThreads(cpuThreads > 0 ? cpuThreads : defaultCpuThreads());
     }
     const std::wstring widePath = path.toStdWString();
     return Ort::Session(env, widePath.c_str(), options);
@@ -38,16 +38,16 @@ Ort::Session createSession(Ort::Env &env, const QString &path, ExecutionDevice d
 
 } // namespace
 
-OnnxModel::OnnxModel(Ort::Env &env, const QString &path, ExecutionDevice preferred)
+OnnxModel::OnnxModel(Ort::Env &env, const QString &path, ExecutionDevice preferred, int cpuThreads)
 {
     try {
-        m_session = std::make_unique<Ort::Session>(createSession(env, path, preferred));
+        m_session = std::make_unique<Ort::Session>(createSession(env, path, preferred, cpuThreads));
         m_device = preferred;
     } catch (const Ort::Exception &e) {
         if (preferred == ExecutionDevice::Cpu)
             throw std::runtime_error(e.what());
         qWarning() << "DirectML unavailable for" << path << "- falling back to CPU:" << e.what();
-        m_session = std::make_unique<Ort::Session>(createSession(env, path, ExecutionDevice::Cpu));
+        m_session = std::make_unique<Ort::Session>(createSession(env, path, ExecutionDevice::Cpu, cpuThreads));
         m_device = ExecutionDevice::Cpu;
     }
 
@@ -114,7 +114,7 @@ InferenceContext::InferenceContext()
 
 InferenceContext::~InferenceContext() = default;
 
-std::unique_ptr<OnnxModel> InferenceContext::load(const QString &path, ExecutionDevice preferred)
+std::unique_ptr<OnnxModel> InferenceContext::load(const QString &path, ExecutionDevice preferred, int cpuThreads)
 {
-    return std::make_unique<OnnxModel>(*m_env, path, preferred);
+    return std::make_unique<OnnxModel>(*m_env, path, preferred, cpuThreads);
 }

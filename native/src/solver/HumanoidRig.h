@@ -63,7 +63,18 @@ public:
     void resetPose();
 
     QVector3D hipsPosition() const { return m_hipsPosition; }
-    void setHipsPosition(const QVector3D &p) { m_hipsPosition = p; }
+    void setHipsPosition(const QVector3D &p)
+    {
+        m_hipsPosition = p;
+        m_hipsShift = {};
+    }
+    // Moves the whole body away from where setHipsPosition() put it. The avatar camera does not follow this.
+    void shiftHips(const QVector3D &by)
+    {
+        m_hipsPosition += by;
+        m_hipsShift += by;
+    }
+    QVector3D hipsShift() const { return m_hipsShift; }
 
     QQuaternion worldRotation(Bone bone) const;
     QVector3D worldPosition(Bone bone) const;
@@ -73,4 +84,5 @@ private:
     std::array<QVector3D, kBoneCount> m_restOffset{}; // offset from parent in the parent's rest frame
     std::array<QQuaternion, kBoneCount> m_local{};
     QVector3D m_hipsPosition;
+    QVector3D m_hipsShift;
 };

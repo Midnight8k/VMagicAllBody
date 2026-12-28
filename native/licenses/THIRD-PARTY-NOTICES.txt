@@ -36,6 +36,23 @@ miniz 3.1.2
   Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC.
   License: MIT (miniz-LICENSE.txt). https://github.com/richgel999/miniz
 
+OpenDyslexic (font of the OpenDyslexic theme)
+  Copyright (c) 2019-07-29, Abbie Gonzalez (https://abbiecod.es|support@abbiecod.es),
+  with Reserved Font Name OpenDyslexic. Copyright (c) 12/2012 - 2019.
+  License: SIL Open Font License 1.1. https://github.com/antijingoist/opendyslexic
+
+Patrick Hand (font of the Handwritten theme)
+  Copyright (c) 2010-2012 Patrick Wagesreiter (mail@patrickwagesreiter.at).
+  License: SIL Open Font License 1.1. https://github.com/google/fonts
+  Both fonts are unmodified. They are in store\theme-installer.vmabext, a zip
+  file, each with its license (OFL.txt) beside it.
+
+WinUI (sizes and colours of the Windows 11 theme)
+  Copyright (c) Microsoft Corporation.
+  License: MIT. https://github.com/microsoft/microsoft-ui-xaml
+  The icons of that theme are drawn with the Segoe Fluent Icons font of the PC
+  it runs on. That font is not included.
+
 MediaPipe models (pose, hand, palm, face mesh and face blendshapes)
   Copyright The MediaPipe Authors.
   License: Apache License 2.0 (Apache-2.0.txt).

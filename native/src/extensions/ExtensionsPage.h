@@ -26,11 +26,17 @@ public:
 
     // Asks the user whether to install this package, and does so if they agree. There is no way around the
     // question. Files that arrive while another one is being dealt with wait for their turn.
-    void installFile(const QString &path);
+    void installFile(const QString &path) { installFile(path, Source::User); }
+    // The same for a package from the store. If it has no program, the user has agreed by choosing it there.
+    void installFromStore(const QString &path) { installFile(path, Source::Store); }
+    void askToRemove(const QString &id);
     // Developer tools: the same for a folder, which is used where it is. False if it was not loaded.
     bool loadFolder(const QString &folder);
     // What "Copy connection details" copies: PowerShell commands that set the address and the token.
     QString connectionDetails(const QString &id) const;
+
+signals:
+    void storeRequested();
 
 private:
     struct Card
@@ -38,6 +44,8 @@ private:
         QWidget *frame = nullptr;
         ToggleSwitch *onSwitch = nullptr;
         QLabel *status = nullptr;
+        QPushButton *up = nullptr;
+        QPushButton *down = nullptr;
     };
     struct Question // one that the user has to agree to
     {
@@ -48,18 +56,23 @@ private:
         ExtensionPermissions known; // approved before; the others are pointed out. All of them if nothing was
     };
 
+    enum class Source { User, Store, };
+    struct File { QString path; Source source = Source::User; };
+
+    void installFile(const QString &path, Source source);
     void chooseFile();
     void chooseFolder();
     void installNext();
-    void askToInstall(const QString &path);
+    void askToInstall(const File &file);
+    bool agreesToThemes(const Question &question, const QList<ThemeLook> &themes);
     bool agrees(const Question &question);
     void askToApprove(const QString &id);
-    void askToRemove(const QString &id);
     void tell(const QString &title, const QString &message, const QString &details);
 
     void rebuild();
     QWidget *makeCard(const ExtensionManager::Info &info);
-    QWidget *makeDetails(const ExtensionManager::Info &info);
+    QWidget *makeDetails(const ExtensionManager::Info &info, Card &card);
+    void move(const QString &id, ExtensionManager::Direction direction);
     QWidget *makeSetting(const QString &id, const ExtensionSetting &setting, const QJsonValue &value);
     void update(const QString &id);
     static QString statusText(const ExtensionManager::Info &info);
@@ -68,7 +81,7 @@ private:
     ExtensionManager &m_manager;
     ExtensionServer &m_server;
     const QString m_language;
-    QStringList m_files; // waiting to be installed
+    QList<File> m_files; // waiting to be installed
     bool m_asking = false;
     QPushButton *m_installButton = nullptr;
     QLabel *m_note = nullptr;

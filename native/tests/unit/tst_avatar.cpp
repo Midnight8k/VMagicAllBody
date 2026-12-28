@@ -355,6 +355,11 @@ void AvatarTest::followsTheRig()
         QVERIFY2(distance < 1.0e-3f, qPrintable(QStringLiteral("%1 is %2 m off").arg(HumanoidRig::unityName(static_cast<Bone>(i))).arg(distance)));
     }
     QVERIFY(std::abs(avatar->hipsHeight() - rig.hipsPosition().y()) < 1.0e-3f);
+    // Moved by an extension, the body moves in the picture: the camera stays.
+    const float aimedAt = avatar->hipsHeight();
+    rig.shiftHips({0.0f, 0.05f, 0.0f});
+    avatar->update(rig, Expressions(), 0.0f);
+    QVERIFY(std::abs(avatar->hipsHeight() - aimedAt) < 1.0e-4f);
 }
 
 void AvatarTest::showsExpressions()

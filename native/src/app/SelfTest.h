@@ -26,6 +26,10 @@ int runVoiceFile(const QString &wavPath, const QString &calibrationWav, QTextStr
 // to exercise spring bones; fails if any transform becomes non-finite). Returns 0 on success.
 int runRenderTest(const QString &vrmPath, const QString &outPath, const QString &pose, QTextStream &out);
 
+// Checks an extension package as installing it would, down to every checksum, and prints what is in it or
+// what is wrong with it. Installs nothing. Returns 0 if it is good.
+int runExtensionCheck(const QString &path, QTextStream &out);
+
 // Runs the tracking pipeline `frames` times on a still image and prints the result as JSON.
 int runImageTest(const QString &imagePath, int frames, ExecutionDevice device, const QString &modelDir, bool seated,
                  QTextStream &out);

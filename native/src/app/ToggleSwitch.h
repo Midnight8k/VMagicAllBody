@@ -30,6 +30,7 @@ protected:
 
 private:
     void animateTo(bool on);
+    void paintText(QPainter &p);
     int textLeft() const;
     QRect textBounds(int width) const; // the wrapped label for a given widget width
 

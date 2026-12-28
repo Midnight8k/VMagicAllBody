@@ -1,0 +1,42 @@
+{
+  "$schema": "../../manifest.schema.json",
+  "manifest": 1,
+  "id": "com.vmagicallbody.wave",
+  "name": { "en": "Wave", "pt_BR": "Aceno", "es": "Saludo", "fr": "Salut", "ja": "手を振る", "zh_CN": "挥手" },
+  "version": "1.0.0",
+  "author": "VMagic All Body",
+  "description": {
+    "en": "Example: waves when you press its button.",
+    "pt_BR": "Exemplo: acena quando você aperta o botão.",
+    "es": "Ejemplo: saluda cuando pulsas su botón.",
+    "fr": "Exemple : salue quand vous appuyez sur son bouton.",
+    "ja": "サンプル: ボタンを押すと手を振ります。",
+    "zh_CN": "示例：按下按钮时挥手。"
+  },
+  "api": 1,
+  "minAppVersion": "0.3.0",
+  "run": { "program": "wave.exe" },
+  "permissions": ["pose.write"],
+  "settings": [
+    {
+      "key": "wave", "type": "action",
+      "label": { "en": "Wave now", "pt_BR": "Acenar agora", "es": "Saludar ahora", "fr": "Saluer", "ja": "今すぐ手を振る", "zh_CN": "立即挥手" }
+    },
+    {
+      "key": "hand", "type": "choice", "default": "right",
+      "label": { "en": "Hand", "pt_BR": "Mão", "es": "Mano", "fr": "Main", "ja": "手", "zh_CN": "手" },
+      "options": [
+        { "value": "left", "label": { "en": "Left", "pt_BR": "Esquerda", "es": "Izquierda", "fr": "Gauche", "ja": "左", "zh_CN": "左手" } },
+        { "value": "right", "label": { "en": "Right", "pt_BR": "Direita", "es": "Derecha", "fr": "Droite", "ja": "右", "zh_CN": "右手" } }
+      ]
+    },
+    {
+      "key": "speed", "type": "number", "min": 0.5, "max": 2, "step": 0.1, "default": 1,
+      "label": { "en": "Speed", "pt_BR": "Velocidade", "es": "Velocidad", "fr": "Vitesse", "ja": "速さ", "zh_CN": "速度" }
+    },
+    {
+      "key": "smile", "type": "toggle", "default": true,
+      "label": { "en": "Smile while waving", "pt_BR": "Sorrir ao acenar", "es": "Sonreír al saludar", "fr": "Sourire en saluant", "ja": "手を振りながら笑う", "zh_CN": "挥手时微笑" }
+    }
+  ]
+}

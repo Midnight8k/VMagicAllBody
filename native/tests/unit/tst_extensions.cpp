@@ -1,9 +1,11 @@
-// Extensions: manifests and the channel (tokens, permissions, limits, poses).
+// Extensions: manifests, the channel (tokens, permissions, limits, poses) and moving the avatar.
 #include "TestSupport.h"
 
 #include "app/Theme.h"
+#include "extensions/ExtensionLayer.h"
 #include "extensions/ExtensionManifest.h"
 #include "extensions/ExtensionServer.h"
+#include "extensions/ManifestFields.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
@@ -12,6 +14,10 @@
 #include <QSignalSpy>
 #include <QTcpSocket>
 #include <QWebSocket>
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
 
 using namespace TestSupport;
 
@@ -141,6 +147,20 @@ private slots:
     void skipsPosesForASlowReader();
     void saysGoodbye();
 
+    void leavesThePoseAlone();
+    void replacesAndFades();
+    void addsOnTop();
+    void movesSmoothly();
+    void letsGo();
+    void movesTheBody();
+    void changesModeSmoothly();
+    void firstInTheListWins();
+    void blendsExpressions();
+    void movesTheAvatar();
+    void refusesBadPoses_data();
+    void refusesBadPoses();
+    void letsGoWhenGone();
+    void examplesAreValid();
 
 private:
     QTemporaryDir m_dir;
@@ -190,6 +210,10 @@ void ExtensionsTest::picksTheLanguage()
     QCOMPARE(description("fr"), QStringLiteral("Salue."));
     QCOMPARE(description("fr_CA"), QStringLiteral("Salue."));
     QCOMPARE(description("ja"), QStringLiteral("Waves."));
+    QJsonObject json = goodManifest();
+    json["name"] = QJsonObject{{"en", "Wave"}, {"es", "Saludo"}};
+    QCOMPARE(ExtensionManifest::parse(bytes(json), QStringLiteral("es"), kApp, nullptr)->name, QStringLiteral("Saludo"));
+    QCOMPARE(ExtensionManifest::parse(bytes(json), QStringLiteral("ja"), kApp, nullptr)->name, QStringLiteral("Wave"));
 }
 
 void ExtensionsTest::refusesBadManifests_data()
@@ -415,7 +439,9 @@ void ExtensionsTest::enforcesPermissions()
     Extension writer(server.url());
     QVERIFY(writer.greet(server.addExtension(manifest("a.writer", {"pose.write"}), ExtensionPermission::PoseWrite)));
     QCOMPARE(writer.codeFor(subscribe), QStringLiteral("permission_denied"));
-    QCOMPARE(writer.codeFor(setPose), QStringLiteral("not_available")); // step 3 of the design
+    QCOMPARE(writer.codeFor(setPose), QStringLiteral("ok"));
+    for (const char *type : {"setExpressions", "release"})
+        QCOMPARE(reader.codeFor({{"type", type}, {"values", QJsonObject()}}), QStringLiteral("permission_denied"));
 
     QVERIFY(calibrate.isEmpty());
 }
@@ -529,6 +555,7 @@ void ExtensionsTest::sendsPoses()
     QCOMPARE(pose["bones"].toObject()["Head"].toArray(), (QJsonArray{0, 0.7071, 0, 0.7071}));
     QCOMPARE(pose["expressions"].toObject()["happy"].toDouble(), 0.1235);
     QCOMPARE(pose["hips"].toArray()[1].toDouble(), 0.95);
+    QVERIFY(pose["headOffset"].isNull()); // no face
     QCOMPARE(pose["tracking"].toObject()["LeftArm"].toBool(), true);
     QCOMPARE(pose["tracking"].toObject()["RightArm"].toBool(true), false);
     QCOMPARE(after.all("pose").first()["bones"].toObject()["Head"].toArray(), (QJsonArray{0, 0, 0, 1}));
@@ -537,6 +564,9 @@ void ExtensionsTest::sendsPoses()
     server.publish(PoseStage::Tracked, rig, expressions, tracked, 3.0);
     QTest::qWait(50);
     QCOMPARE(before.all("pose").size(), 1);
+    server.publish(PoseStage::Final, rig, expressions, tracked, 3.0, QVector3D(0.05f, -0.02f, 0.1f));
+    QTRY_COMPARE(after.all("pose").size(), 2);
+    QCOMPARE(after.all("pose").last()["headOffset"].toArray(), (QJsonArray{0.05, -0.02, 0.1}));
 }
 
 void ExtensionsTest::keepsToTheRate()
@@ -648,6 +678,427 @@ void ExtensionsTest::saysGoodbye()
     Extension late(url);
     QSignalSpy refused(&late.socket, &QWebSocket::errorOccurred);
     QTRY_VERIFY(!refused.isEmpty());
+}
+
+// ------------------------------------------------------------------ moving the avatar
+
+namespace {
+
+constexpr float kTick = 0.016f;
+const QString kWave = QStringLiteral("com.example.wave");
+const QString kNod = QStringLiteral("com.example.nod");
+
+QQuaternion turn(float degrees) { return QQuaternion::fromAxisAndAngle(0, 0, 1, degrees); }
+
+float angleBetween(const QQuaternion &a, const QQuaternion &b)
+{
+    return qRadiansToDegrees(2.0f * std::acos(std::min(1.0f, std::abs(QQuaternion::dotProduct(a.normalized(), b.normalized())))));
+}
+
+// The app's tick without the app: the "tracking" keeps every bone at `tracked`.
+struct Stage
+{
+    ExtensionLayer layer;
+    HumanoidRig rig;
+    Expressions face;
+    QQuaternion tracked = turn(10);
+    Expressions trackedFace;
+
+    void run(float seconds, const std::function<void()> &eachTick = {})
+    {
+        for (int i = 0; i < qRound(seconds / kTick); ++i) {
+            for (int b = 0; b < kBoneCount; ++b)
+                rig.setLocalRotation(static_cast<Bone>(b), tracked);
+            face = trackedFace;
+            layer.apply(rig, face, kTick);
+            if (eachTick)
+                eachTick();
+        }
+    }
+    float angle(Bone bone = Bone::Head) const // of a turn about Z
+    {
+        const QQuaternion q = rig.localRotation(bone);
+        return qRadiansToDegrees(2.0f * std::atan2(q.z(), q.scalar()));
+    }
+    void set(const QString &id, float degrees, BlendMode mode = BlendMode::Replace, float weight = 1.0f, float hold = 0.5f, Bone bone = Bone::Head)
+    {
+        layer.change(id, {PoseOverride{mode, weight, hold, {{boneIndex(bone), turn(degrees)}}}, std::nullopt});
+    }
+};
+
+#define COMPARE_ANGLE(actual, expected) QVERIFY2(std::abs((actual) - (expected)) < 0.1f, qPrintable(QString::number(actual)))
+
+} // namespace
+
+void ExtensionsTest::leavesThePoseAlone()
+{
+    Stage stage;
+    stage.trackedFace.happy = 0.3f;
+    stage.run(0.1f);
+    QVERIFY(stage.layer.isIdle());
+    QCOMPARE(stage.rig.localRotation(Bone::Head), stage.tracked);
+    stage.layer.change(kWave, ExtensionChange::release());
+    stage.layer.change(kWave, {PoseOverride{}, std::nullopt});
+    QVERIFY(stage.layer.isIdle());
+    stage.set(kWave, 60);
+    stage.run(0.3f);
+    for (int b = 0; b < kBoneCount; ++b) { // and only the bone that was named moves
+        if (b != boneIndex(Bone::Head))
+            COMPARE_ANGLE(stage.angle(static_cast<Bone>(b)), 10.0f);
+    }
+    QCOMPARE(stage.face.happy, 0.3f);
+}
+
+void ExtensionsTest::replacesAndFades()
+{
+    Stage stage;
+    stage.set(kWave, 60);
+    stage.run(kTick);
+    QVERIFY(stage.angle() > 10.0f && stage.angle() < 20.0f); // eases in
+    stage.run(0.1f);
+    COMPARE_ANGLE(stage.angle(), 60.0f);
+    stage.run(0.36f); // nearly half a second since the message
+    COMPARE_ANGLE(stage.angle(), 60.0f);
+    stage.run(0.1f);
+    QVERIFY(stage.angle() > 11.0f && stage.angle() < 59.0f); // fading out
+    stage.run(0.3f);
+    COMPARE_ANGLE(stage.angle(), 10.0f);
+    QVERIFY(stage.layer.isIdle());
+
+    stage.set(kWave, 60, BlendMode::Replace, 0.5f);
+    stage.run(0.3f);
+    COMPARE_ANGLE(stage.angle(), 35.0f);
+    stage.tracked = turn(20); // tracking goes on underneath
+    stage.run(kTick);
+    COMPARE_ANGLE(stage.angle(), 40.0f);
+}
+
+void ExtensionsTest::addsOnTop()
+{
+    Stage stage;
+    stage.set(kWave, 40, BlendMode::Add);
+    stage.run(0.3f);
+    COMPARE_ANGLE(stage.angle(), 50.0f);
+    stage.set(kWave, 40, BlendMode::Add, 0.5f);
+    stage.run(0.4f);
+    COMPARE_ANGLE(stage.angle(), 30.0f);
+    // About the bone's own axes, as tracking has turned them.
+    stage.tracked = QQuaternion::fromAxisAndAngle(0, 1, 0, 90);
+    stage.set(kWave, 40, BlendMode::Add);
+    stage.run(0.4f);
+    QVERIFY(angleBetween(stage.rig.localRotation(Bone::Head), stage.tracked * turn(40)) < 0.2f);
+}
+
+// Messages at 15 a second must not show as steps, and neither may the start and the end.
+void ExtensionsTest::movesSmoothly()
+{
+    Stage stage;
+    float time = 0.0f, nextMessage = 0.0f, last = 10.0f, lastSpeed = 0.0f, fastest = 0.0f, hardest = 0.0f;
+    stage.run(2.0f, [&] {
+        time += kTick;
+        if (time >= nextMessage && time < 1.5f) {
+            stage.set(kWave, 60.0f + 20.0f * std::sin(time * 6.0f), BlendMode::Replace, 1.0f, 0.2f);
+            nextMessage += 1.0f / 15.0f;
+        }
+        const float speed = (stage.angle() - last) / kTick;
+        last = stage.angle();
+        fastest = std::max(fastest, std::abs(speed));
+        hardest = std::max(hardest, std::abs(speed - lastSpeed));
+        lastSpeed = speed;
+    });
+    // 50 to 70 degrees in 0.1 s with a smooth start: 1.5 times the average speed at most.
+    QVERIFY2(fastest < 1150.0f, qPrintable(QString::number(fastest)));
+    QVERIFY2(hardest < 350.0f, qPrintable(QString::number(hardest)));
+    COMPARE_ANGLE(stage.angle(), 10.0f);
+}
+
+void ExtensionsTest::letsGo()
+{
+    Stage stage;
+    const PoseOverride both{BlendMode::Replace, 1.0f, 5.0f, {{boneIndex(Bone::Head), turn(60)}, {boneIndex(Bone::Neck), turn(60)}}};
+    stage.layer.change(kWave, {both, std::nullopt});
+    stage.run(0.3f);
+    COMPARE_ANGLE(stage.angle(Bone::Neck), 60.0f);
+    stage.set(kWave, 60, BlendMode::Replace, 1.0f, 5.0f); // without the neck
+    stage.run(0.3f);
+    COMPARE_ANGLE(stage.angle(Bone::Neck), 10.0f);
+    COMPARE_ANGLE(stage.angle(Bone::Head), 60.0f);
+    stage.layer.change(kWave, ExtensionChange::release());
+    stage.run(0.1f);
+    const float fading = stage.angle();
+    QVERIFY(fading > 11.0f && fading < 59.0f);
+    stage.set(kWave, 60); // changes its mind: goes on from there
+    stage.run(kTick);
+    QVERIFY(stage.angle() > fading && stage.angle() - fading < 15.0f);
+    stage.layer.change(kWave, ExtensionChange::release());
+    stage.run(0.3f);
+    QVERIFY(stage.layer.isIdle());
+    // A long pause of the app ends a hold, too, and breaks nothing.
+    stage.set(kWave, 60);
+    for (int i = 0; i < 8; ++i)
+        stage.layer.apply(stage.rig, stage.face, 100.0f);
+    QVERIFY(stage.layer.isIdle());
+}
+
+void ExtensionsTest::movesTheBody()
+{
+    ExtensionLayer layer;
+    HumanoidRig rig;
+    Expressions face;
+    const QVector3D rest = rig.hipsPosition(), wanted(0.05f, 0.03f, 0.0f);
+    const auto run = [&](float seconds, float seated) {
+        for (int i = 0; i < qRound(seconds / kTick); ++i) {
+            rig.setHipsPosition(rest); // as the solver does
+            layer.apply(rig, face, kTick, seated);
+        }
+        return rig.hipsPosition() - rest;
+    };
+    const ExtensionChange change{PoseOverride{}, std::nullopt, BodyOverride{BlendMode::Add, 1.0f, 0.5f, {{0, wanted}}}};
+    layer.change(kWave, change);
+    QVERIFY(!layer.isIdle());
+    QVERIFY(run(kTick, 1.0f).length() < 0.02f); // eases in
+    QVERIFY((run(0.3f, 1.0f) - wanted).length() < 1e-4f);
+    QVERIFY((rig.hipsShift() - (rig.hipsPosition() - rest)).length() < 1e-5f);
+    QVERIFY(run(kTick, 0.0f).isNull()); // standing: the feet stay where they are
+    QVERIFY(run(0.6f, 1.0f).isNull());  // and it lets go by itself
+    QVERIFY(layer.isIdle());
+
+    // Through the channel: limited, and a pose without an offset lets go of it.
+    ExtensionServer server;
+    QVERIFY(server.start(nullptr));
+    Extension extension(server.url());
+    QVERIFY(extension.greet(server.addExtension(manifest("com.example.wave", {"pose.write"}), ExtensionPermission::PoseWrite)));
+    const auto height = [&] {
+        rig.setHipsPosition(rest);
+        server.applyOverrides(rig, face, kTick, 1.0f);
+        return rig.hipsPosition().y() - rest.y();
+    };
+    QCOMPARE(extension.codeFor({{"type", "setPose"}, {"bones", QJsonObject()}, {"offset", QJsonArray{0, 7, 0}}, {"holdMs", 5000}}), QStringLiteral("ok"));
+    QTRY_VERIFY(std::abs(height() - kMaxBodyOffset) < 1e-4f);
+    QCOMPARE(extension.codeFor({{"type", "setPose"}, {"bones", QJsonObject()}, {"holdMs", 5000}}), QStringLiteral("ok"));
+    QTRY_VERIFY(height() == 0.0f);
+}
+
+void ExtensionsTest::changesModeSmoothly()
+{
+    Stage stage;
+    stage.set(kWave, 40, BlendMode::Replace, 1.0f, 5.0f);
+    stage.run(0.3f);
+    stage.set(kWave, 40, BlendMode::Add, 1.0f, 5.0f); // 50 instead of 40
+    float last = stage.angle(), largest = 0.0f;
+    stage.run(0.5f, [&] {
+        largest = std::max(largest, std::abs(stage.angle() - last));
+        last = stage.angle();
+    });
+    COMPARE_ANGLE(last, 50.0f);
+    QVERIFY2(largest < 10.0f, qPrintable(QString::number(largest)));
+}
+
+void ExtensionsTest::firstInTheListWins()
+{
+    Stage stage;
+    const auto both = [&] {
+        stage.set(kNod, 30, BlendMode::Replace, 1.0f, 5.0f);
+        stage.set(kWave, 60, BlendMode::Replace, 1.0f, 5.0f);
+    };
+    stage.layer.setOrder({kWave, kNod});
+    both();
+    stage.run(0.3f);
+    COMPARE_ANGLE(stage.angle(), 60.0f);
+    stage.layer.setOrder({kNod, kWave});
+    stage.run(kTick);
+    COMPARE_ANGLE(stage.angle(), 30.0f);
+    // Half of the first one lets half of the second one through.
+    stage.set(kNod, 30, BlendMode::Replace, 0.5f, 5.0f);
+    stage.run(0.4f);
+    COMPARE_ANGLE(stage.angle(), 45.0f);
+    // One that was removed gives way to those that are left.
+    stage.layer.setOrder({kWave});
+    stage.run(kTick);
+    COMPARE_ANGLE(stage.angle(), 60.0f);
+}
+
+void ExtensionsTest::blendsExpressions()
+{
+    const auto field = [](const char *name) {
+        for (int i = 0; i < kExpressionCount; ++i) {
+            if (qstrcmp(kExpressionFields[i].name, name) == 0)
+                return i;
+        }
+        return -1;
+    };
+    Stage stage;
+    stage.trackedFace.happy = 0.6f;
+    stage.trackedFace.sad = 0.3f;
+    stage.trackedFace.lookYaw = -20.0f;
+    const auto set = [&](BlendMode mode, float weight, const std::vector<std::pair<int, float>> &values) {
+        stage.layer.change(kWave, {std::nullopt, ExpressionOverride{mode, weight, 5.0f, values}});
+        stage.run(0.6f);
+    };
+    set(BlendMode::Replace, 0.5f, {{field("happy"), 1.0f}, {field("lookYaw"), 20.0f}});
+    QVERIFY(std::abs(stage.face.happy - 0.8f) < 0.001f);
+    QVERIFY(std::abs(stage.face.lookYaw) < 0.01f);
+    QCOMPARE(stage.face.sad, 0.3f);
+    set(BlendMode::Add, 1.0f, {{field("happy"), 1.0f}, {field("sad"), -1.0f}, {field("lookYaw"), -kMaxGazeDegrees}});
+    QCOMPARE(stage.face.happy, 1.0f);
+    QCOMPARE(stage.face.sad, 0.0f);
+    QCOMPARE(stage.face.lookYaw, -kMaxGazeDegrees);
+}
+
+namespace {
+
+// Ticks the server as the app does until `done`, with every bone tracked at rest.
+bool tickUntil(ExtensionServer &server, HumanoidRig &rig, Expressions &face, const std::function<bool()> &done, int milliseconds = 3000)
+{
+    const QDeadlineTimer deadline(milliseconds);
+    while (!deadline.hasExpired()) {
+        rig.resetPose();
+        face = {};
+        server.publish(PoseStage::Tracked, rig, face, {}, 1.0);
+        server.applyOverrides(rig, face, kTick);
+        server.publish(PoseStage::Final, rig, face, {}, 1.0);
+        if (done())
+            return true;
+        QTest::qWait(5);
+    }
+    return false;
+}
+
+} // namespace
+
+void ExtensionsTest::movesTheAvatar()
+{
+    ExtensionServer server;
+    QVERIFY(server.start(nullptr));
+    Extension extension(server.url());
+    const ExtensionPermissions both = ExtensionPermission::PoseRead | ExtensionPermission::PoseWrite;
+    QVERIFY(extension.greet(server.addExtension(manifest("com.example.wave", {"pose.read", "pose.write"}), both)));
+    HumanoidRig rig;
+    Expressions face;
+    // Twice as long as a rotation should be: normalised.
+    const QJsonArray rotation{0, 0, 2 * std::sin(0.5), 2 * std::cos(0.5)};
+    QCOMPARE(extension.codeFor({{"type", "setPose"}, {"bones", QJsonObject{{"LeftLowerArm", rotation}}}, {"holdMs", 5000}}), QStringLiteral("ok"));
+    QCOMPARE(extension.codeFor({{"type", "setExpressions"}, {"values", QJsonObject{{"happy", 7}, {"sad", -7}}}, {"holdMs", 5000}}), QStringLiteral("ok"));
+    const QQuaternion wanted = QQuaternion::fromAxisAndAngle(0, 0, 1, qRadiansToDegrees(1.0f));
+    QVERIFY(tickUntil(server, rig, face, [&] { return angleBetween(rig.localRotation(Bone::LeftLowerArm), wanted) < 0.1f; }));
+    QVERIFY(std::abs(rig.localRotation(Bone::LeftLowerArm).length() - 1.0f) < 1e-4f);
+    QCOMPARE(face.happy, 1.0f); // clamped
+    QCOMPARE(face.sad, 0.0f);
+
+    // "tracked" is what it was without the extension, "final" what the avatar shows.
+    const auto armIn = [&](const char *stage) {
+        extension.received.clear();
+        extension.send({{"type", "subscribe"}, {"stage", stage}, {"rate", 60}});
+        (void)tickUntil(server, rig, face, [&] { return !extension.all("pose").isEmpty(); });
+        return extension.all("pose").value(0)["bones"].toObject()["LeftLowerArm"].toArray().at(2).toDouble();
+    };
+    QCOMPARE(armIn("tracked"), 0.0);
+    QVERIFY(std::abs(armIn("final") - std::sin(0.5)) < 0.001);
+
+    QCOMPARE(extension.codeFor({{"type", "release"}}), QStringLiteral("ok"));
+    QVERIFY(tickUntil(server, rig, face, [&] { return rig.localRotation(Bone::LeftLowerArm).isIdentity() && face.happy == 0.0f; }));
+}
+
+void ExtensionsTest::refusesBadPoses_data()
+{
+    QTest::addColumn<QJsonObject>("message");
+    QTest::addColumn<QString>("why");
+    const QJsonArray fine{0, 0, 0, 1};
+    const auto pose = [&](const char *name, const QString &bone, const QJsonValue &rotation, const char *why) {
+        // Refused whole: the good bone beside the bad one does not move either.
+        QTest::newRow(name) << QJsonObject{{"type", "setPose"}, {"bones", QJsonObject{{"Head", QJsonArray{0, 0, 1, 1}}, {bone, rotation}}}} << QString::fromLatin1(why);
+    };
+    pose("unknown bone", "Tail", fine, "no bone \"Tail\"");
+    pose("other spelling", "leftHand", fine, "no bone");
+    pose("hips", "Hips", fine, "cannot be turned");
+    pose("three numbers", "Neck", QJsonArray{0, 0, 1}, "[x, y, z, w]");
+    pose("five numbers", "Neck", QJsonArray{0, 0, 0, 0, 1}, "[x, y, z, w]");
+    pose("text", "Neck", QJsonArray{0, 0, "0", 1}, "[x, y, z, w]");
+    pose("null", "Neck", QJsonArray{0, 0, QJsonValue::Null, 1}, "[x, y, z, w]");
+    pose("no list", "Neck", 1, "[x, y, z, w]");
+    pose("zero", "Neck", QJsonArray{0, 0, 0, 0}, "[x, y, z, w]");
+    pose("too large", "Neck", QJsonArray{1e300, 0, 0, 1}, "[x, y, z, w]");
+    const auto other = [](const char *name, const char *type, const QJsonObject &more, const char *why) {
+        QJsonObject message = more;
+        message["type"] = type;
+        if (!message.contains("bones"))
+            message["bones"] = QJsonObject{{"Head", QJsonArray{0, 0, 1, 1}}};
+        if (!message.contains("values"))
+            message["values"] = QJsonObject{{"happy", 1}};
+        QTest::newRow(name) << message << QString::fromLatin1(why);
+    };
+    other("bones as a list", "setPose", {{"bones", QJsonArray()}}, "\"bones\"");
+    other("offset as a number", "setPose", {{"offset", 0.1}}, "\"offset\"");
+    other("offset of two", "setPose", {{"offset", QJsonArray{0, 0}}}, "\"offset\"");
+    other("offset of four", "setPose", {{"offset", QJsonArray{0, 0, 0, 0}}}, "\"offset\"");
+    other("offset as text", "setPose", {{"offset", QJsonArray{0, "0", 0}}}, "\"offset\"");
+    other("mode", "setPose", {{"mode", "multiply"}}, "\"mode\"");
+    other("weight", "setPose", {{"weight", 1.5}}, "\"weight\"");
+    other("weight as text", "setPose", {{"weight", "1"}}, "\"weight\"");
+    other("negative weight", "setExpressions", {{"weight", -0.1}}, "\"weight\"");
+    other("short hold", "setPose", {{"holdMs", 10}}, "\"holdMs\"");
+    other("long hold", "setExpressions", {{"holdMs", 60000}}, "\"holdMs\"");
+    other("hold as text", "setPose", {{"holdMs", "500"}}, "\"holdMs\"");
+    other("unknown expression", "setExpressions", {{"values", QJsonObject{{"happy", 1}, {"angry", 1}}}}, "no expression \"angry\"");
+    other("expression as text", "setExpressions", {{"values", QJsonObject{{"happy", "1"}}}}, "must be a number");
+    other("values as a list", "setExpressions", {{"values", QJsonArray()}}, "\"values\"");
+}
+
+void ExtensionsTest::refusesBadPoses()
+{
+    QFETCH(QJsonObject, message);
+    QFETCH(QString, why);
+    ExtensionServer server;
+    QVERIFY(server.start(nullptr));
+    Extension extension(server.url());
+    QVERIFY(extension.greet(server.addExtension(manifest("com.example.wave", {"pose.write"}), ExtensionPermission::PoseWrite)));
+    const QJsonObject answer = extension.ask(message);
+    QCOMPARE(answer["code"].toString(), QStringLiteral("bad_value"));
+    QVERIFY2(answer["message"].toString().contains(why), qPrintable(answer["message"].toString()));
+    HumanoidRig rig;
+    Expressions face;
+    server.applyOverrides(rig, face, 0.2f);
+    QVERIFY(rig.localRotation(Bone::Head).isIdentity());
+    QCOMPARE(face.happy, 0.0f);
+}
+
+void ExtensionsTest::letsGoWhenGone()
+{
+    ExtensionServer server;
+    QVERIFY(server.start(nullptr));
+    HumanoidRig rig;
+    Expressions face;
+    for (const bool removed : {false, true}) {
+        Extension extension(server.url());
+        QVERIFY(extension.greet(server.addExtension(manifest("com.example.wave", {"pose.write"}), ExtensionPermission::PoseWrite)));
+        QCOMPARE(extension.codeFor({{"type", "setPose"}, {"bones", QJsonObject{{"Head", QJsonArray{0, 0, 1, 1}}}}, {"holdMs", 5000}}), QStringLiteral("ok"));
+        QVERIFY(tickUntil(server, rig, face, [&] { return angleBetween(rig.localRotation(Bone::Head), turn(90)) < 0.1f; }));
+        if (removed)
+            server.removeExtension(QStringLiteral("com.example.wave"));
+        else
+            extension.socket.abort(); // as if the program had been ended
+        QVERIFY(tickUntil(server, rig, face, [&] { return rig.localRotation(Bone::Head).isIdentity(); }, 1500)); // well before the hold ends
+    }
+}
+
+// The ones that come with the source: what authors start from, and what users get.
+void ExtensionsTest::examplesAreValid()
+{
+    const QDir source(QStringLiteral(VMAB_TEST_DATA "/../../extensions"));
+    QStringList folders{QStringLiteral("body-sway")};
+    for (const QString &name : QDir(source.filePath(QStringLiteral("examples"))).entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+        folders.append(QStringLiteral("examples/") + name);
+    QCOMPARE(folders.size(), 3);
+    for (const QString &folder : folders) {
+        for (const char *language : {"en", "pt_BR", "es", "fr", "ja", "zh_CN"}) {
+            QString error;
+            const auto m = ExtensionManifest::load(source.filePath(folder), QString::fromLatin1(language), kApp, &error);
+            QVERIFY2(m, qPrintable(folder + QStringLiteral(": ") + error));
+            // Older versions of the app let an extension read the pose, but not move the avatar.
+            if (m->permissions.testFlag(ExtensionPermission::PoseWrite))
+                QVERIFY2(m->minAppVersion >= QVersionNumber(0, 3, 0), qPrintable(folder));
+        }
+    }
 }
 
 VMAB_TEST_MAIN(ExtensionsTest)

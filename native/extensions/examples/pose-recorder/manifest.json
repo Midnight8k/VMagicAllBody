@@ -1,0 +1,38 @@
+{
+  "$schema": "../../manifest.schema.json",
+  "manifest": 1,
+  "id": "com.vmagicallbody.pose-recorder",
+  "name": { "en": "Pose recorder", "pt_BR": "Gravador de poses", "es": "Grabador de poses", "fr": "Enregistreur de poses", "ja": "ポーズレコーダー", "zh_CN": "姿势录制器" },
+  "version": "1.0.0",
+  "author": "VMagic All Body",
+  "description": {
+    "en": "Example: saves the avatar's movements to a CSV file, which spreadsheets can open.",
+    "pt_BR": "Exemplo: salva os movimentos do avatar em um arquivo CSV, que abre em planilhas.",
+    "es": "Ejemplo: guarda los movimientos del avatar en un archivo CSV, que se abre en hojas de cálculo.",
+    "fr": "Exemple : enregistre les mouvements de l'avatar dans un fichier CSV, lisible par un tableur.",
+    "ja": "サンプル: アバターの動きを、表計算ソフトで開ける CSV ファイルに保存します。",
+    "zh_CN": "示例：将虚拟形象的动作保存为 CSV 文件，可用电子表格软件打开。"
+  },
+  "api": 1,
+  "minAppVersion": "0.2.0",
+  "run": { "program": "pose_recorder.exe" },
+  "permissions": ["pose.read"],
+  "settings": [
+    {
+      "key": "start", "type": "action",
+      "label": { "en": "Start recording", "pt_BR": "Iniciar gravação", "es": "Iniciar grabación", "fr": "Démarrer l'enregistrement", "ja": "記録を開始", "zh_CN": "开始录制" }
+    },
+    {
+      "key": "stop", "type": "action",
+      "label": { "en": "Stop recording", "pt_BR": "Parar gravação", "es": "Detener grabación", "fr": "Arrêter l'enregistrement", "ja": "記録を停止", "zh_CN": "停止录制" }
+    },
+    {
+      "key": "open", "type": "action",
+      "label": { "en": "Show recordings", "pt_BR": "Mostrar gravações", "es": "Mostrar grabaciones", "fr": "Afficher les enregistrements", "ja": "記録を表示", "zh_CN": "显示录制内容" }
+    },
+    {
+      "key": "rate", "type": "number", "min": 1, "max": 60, "step": 1, "default": 30,
+      "label": { "en": "Poses per second", "pt_BR": "Poses por segundo", "es": "Poses por segundo", "fr": "Poses par seconde", "ja": "1 秒あたりのポーズ数", "zh_CN": "每秒姿势数" }
+    }
+  ]
+}

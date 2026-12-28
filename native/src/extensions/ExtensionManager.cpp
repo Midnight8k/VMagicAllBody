@@ -3,6 +3,7 @@
 #include "app/Diagnostics.h"
 #include "extensions/ExtensionPackage.h"
 #include "extensions/ExtensionProcess.h"
+#include "extensions/ThemeFile.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -33,6 +34,7 @@ const QString kGroup = QStringLiteral("extensions");
 const QString kApproved = QStringLiteral("approved");
 const QString kEnabled = QStringLiteral("enabled");
 const QString kSettings = QStringLiteral("settings");
+const QString kOrderKey = QStringLiteral("extensions/order"); // a list; not an id, as those have a dot
 
 QString key(const QString &id, const QString &name)
 {
@@ -175,9 +177,10 @@ void ExtensionManager::start(Launch launch)
     if (m_started)
         return;
     m_started = true;
+    m_order = QSettings().value(kOrderKey).toStringList();
     clearLeftovers();
     readInstalled();
-    emit listChanged();
+    announceList();
     if (launch == Launch::KeepOff)
         return;
     for (const auto &[id, entry] : m_entries) {
@@ -231,7 +234,11 @@ void ExtensionManager::addInstalled(const QString &id)
     const auto manifest = ExtensionManifest::load(info.folder, m_language, appVersion(), &info.problem);
     if (manifest && manifest->id != id)
         info.problem = QStringLiteral("manifest.json: \"id\" is not the name of the folder");
-    if (!manifest || manifest->id != id) {
+    if (manifest && info.problem.isEmpty()) {
+        if (const auto themes = ThemeFile::readAll(*manifest, ThemeFile::folderReader(info.folder), m_language, &info.problem))
+            info.themes = *themes;
+    }
+    if (!info.problem.isEmpty()) {
         info.state = State::Broken;
     } else {
         info.manifest = *manifest;
@@ -252,9 +259,59 @@ QStringList ExtensionManager::ids() const
     for (const auto &entry : m_entries)
         list.append(entry.first);
     std::sort(list.begin(), list.end(), [this](const QString &a, const QString &b) {
+        const auto place = [this](const QString &id) {
+            const qsizetype index = m_order.indexOf(id);
+            return index < 0 ? m_order.size() : index;
+        };
+        if (place(a) != place(b))
+            return place(a) < place(b);
         const int order = QString::localeAwareCompare(find(a)->manifest.name, find(b)->manifest.name);
         return order != 0 ? order < 0 : a < b;
     });
+    return list;
+}
+
+void ExtensionManager::announceList()
+{
+    m_server.setOrder(ids());
+    emit listChanged();
+}
+
+void ExtensionManager::move(const QString &id, Direction direction)
+{
+    QStringList list = ids();
+    const qsizetype from = list.indexOf(id);
+    const qsizetype to = from + (direction == Direction::Up ? -1 : 1);
+    if (from < 0 || to < 0 || to >= list.size())
+        return;
+    list.move(from, to);
+    m_order = list;
+    QSettings().setValue(kOrderKey, m_order);
+    announceList();
+}
+
+QList<ThemeLook> ExtensionManager::themes() const
+{
+    QList<ThemeLook> list;
+    for (const QString &id : ids()) {
+        if (const Info *info = find(id); info->state != State::NotApproved)
+            list += info->themes;
+    }
+    return list;
+}
+
+QList<ThemeLook> ExtensionManager::installedThemes(const Folders &folders, const QString &language)
+{
+    QList<ThemeLook> list;
+    const QDir programs(folders.programs);
+    for (const QString &id : programs.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        if (!QSettings().contains(key(id, kApproved)))
+            continue;
+        const QString folder = programs.filePath(id);
+        const auto manifest = ExtensionManifest::load(folder, language, appVersion(), nullptr);
+        if (manifest && manifest->id == id)
+            list += ThemeFile::readAll(*manifest, ThemeFile::folderReader(folder), language, nullptr).value_or(QList<ThemeLook>());
+    }
     return list;
 }
 
@@ -318,6 +375,10 @@ void ExtensionManager::approve(const QString &id)
     entry->info.allowed = entry->info.manifest.permissions;
     entry->info.state = State::Off;
     QSettings().setValue(key(id, kApproved), toNames(entry->info.allowed));
+    if (!entry->info.manifest.hasProgram()) {
+        announceList(); // there are more themes to choose from
+        return;
+    }
     setOn(id, true);
 }
 
@@ -364,6 +425,8 @@ void ExtensionManager::run(Entry &entry)
 {
     Info &info = entry.info;
     entry.timer.reset();
+    if (!info.manifest.hasProgram())
+        return;
     const auto running = std::count_if(m_entries.cbegin(), m_entries.cend(), [](const auto &e) { return e.second->alive; });
     if (running >= kMaxRunning) {
         setState(entry, State::TooMany);
@@ -594,7 +657,7 @@ void ExtensionManager::bringBack(const QString &id)
     m_server.removeExtension(id);
     m_entries.erase(id);
     addInstalled(id);
-    emit listChanged();
+    announceList();
     if (Entry *entry = entryOf(id); entry->info.state == State::Off && QSettings().value(key(id, kEnabled), true).toBool())
         run(*entry);
 }
@@ -609,7 +672,7 @@ void ExtensionManager::remove(const QString &id, OwnFiles files)
         stop(*entry, [this, id] {
             m_server.removeExtension(id);
             m_entries.erase(id);
-            emit listChanged();
+            announceList();
         });
         return;
     }
@@ -641,8 +704,10 @@ void ExtensionManager::finishRemove(const QString &id, OwnFiles files, int tries
         QFile::remove(logFile(id).chopped(4) + QStringLiteral("_old.log"));
     }
     QSettings().remove(kGroup + QLatin1Char('/') + id);
+    if (m_order.removeAll(id) > 0)
+        QSettings().setValue(kOrderKey, m_order);
     m_entries.erase(id);
-    emit listChanged();
+    announceList();
 }
 
 // ------------------------------------------------------------------ developer tools
@@ -671,7 +736,12 @@ bool ExtensionManager::load(const QString &folder, const ExtensionManifest &mani
     entry.info.allowed = manifest.permissions;
     entry.info.settings = manifest.defaultSettings();
     entry.info.developer = true;
+    entry.info.themes = ThemeFile::readAll(manifest, ThemeFile::folderReader(folder), m_language, nullptr).value_or(QList<ThemeLook>());
     m_entries[manifest.id] = std::move(added);
+    if (!manifest.hasProgram()) {
+        announceList();
+        return true;
+    }
     QString error;
     if (m_server.start(&error)) {
         openToDeveloper(entry);
@@ -679,7 +749,7 @@ bool ExtensionManager::load(const QString &folder, const ExtensionManifest &mani
         entry.info.state = State::DidNotStart;
         entry.info.problem = error;
     }
-    emit listChanged();
+    announceList();
     // A program that is run by hand, such as a script, need not be there.
     if (QFileInfo::exists(folder + QLatin1Char('/') + manifest.program))
         run(entry);

@@ -18,6 +18,8 @@
 
 ## Contents
 
+**[Download for Windows](https://github.com/Midnight8k/VMagicAllBody/releases/latest)** · [What is new](CHANGELOG.md)
+
 - [Highlights](#highlights)
 - [Repository layout](#repository-layout)
 - [Requirements](#requirements)
@@ -45,8 +47,9 @@
 | **GPU inference** | Pose, hand, palm and face models run on ONNX Runtime with DirectML, about 8 ms per frame on an RX 7800 XT. The CPU is available as a fallback. |
 | **Desktop mascot** | **Pop out avatar** puts the avatar in a borderless, see-through, click-through window that OBS can capture with transparency. |
 | **Stream Deck** | A bundled plugin switches modes, toggles hand tracking and calibrates, even while OBS or a game has the focus. |
-| **Extensions (early)** | Separate programs that read the live pose and use the app's controls, installed from one file after you approve what they may do. Moving the avatar comes later. |
-| **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, and five languages: English, Português (Brasil), Español, Français and 日本語. |
+| **Extensions (early)** | Separate programs that read the live pose, move the avatar and use the app's controls, installed from one file after you approve what they may do. [Make your own](native/extensions/README.md). |
+| **Themes** | A built-in store with four themes: Frutiger Aero, Handwritten, Windows 11 and OpenDyslexic. Each has a light and a dark version that is checked for contrast. [Make your own](native/extensions/THEMES.md). |
+| **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, and six languages: English, Português (Brasil), Español, Français, 日本語 and 简体中文. |
 | **Accessible** | Any installed font, text up to 200%, a high-contrast look (or your Windows contrast theme), full keyboard access, and names and announcements for screen readers. |
 
 <p align="center">
@@ -63,12 +66,14 @@ VMagicAllBody/
 │   │   ├── app/                  Windows, settings pages, theme, Stream Deck control server, self-test
 │   │   ├── tracking/             Pose, palm, hand and face models on ONNX Runtime + DirectML
 │   │   ├── solver/               Landmarks → humanoid rig: filtering, seated mode, idle animation
-│   │   ├── extensions/           Channel for extension programs and the Extensions page
+│   │   ├── extensions/           Channel for extension programs, the Extensions page, themes and the store
 │   │   ├── avatar/               glTF/VRM loader, spring bones, MToon renderer (GLSL shaders)
 │   │   ├── audio/                Microphone input and the lip-sync voice analyser
 │   │   └── output/               VMC Protocol sender (OSC over UDP)
+│   ├── extensions/               For extension authors: guides, protocol, two examples, packing tool
+│   ├── store/                    What the store offers: the four themes
 │   ├── streamdeck/               Stream Deck plugin (plain HTML/JS, no build step) and its guide
-│   ├── translations/             Qt Linguist .ts files: pt_BR, es, fr, ja
+│   ├── translations/             Qt Linguist .ts files: pt_BR, es, fr, ja, zh_CN
 │   ├── resources/                App icon in every size
 │   ├── models/                   Converted ONNX models (generated, not committed; see below)
 │   ├── tools/                    build, run, package, fetch_deps and model-conversion scripts
@@ -283,8 +288,9 @@ Pass these to `VMagicAllBody.exe`, or to `native\tools\run.ps1` during developme
 | `--avatar <file.vrm>` | Opens this avatar at start-up without remembering it |
 | `--pop-out` | Starts with the avatar in the desktop-mascot window |
 | `--install-extension <file.vmabext>` | Asks whether to install this extension |
+| `--check-extension <file.vmabext>` | Checks an extension package without installing it, and exits |
 | `--no-extensions` | Starts without running any extension, for troubleshooting |
-| `--language <en\|pt_BR\|es\|fr\|ja>` | Shows a language for this run only |
+| `--language <en\|pt_BR\|es\|fr\|ja\|zh_CN>` | Shows a language for this run only |
 | `--new-instance` | Opens another copy even if the app is already running. Normally a second start brings the running window forward. |
 | `--selftest` | Runs the solver self-test and exits |
 | `--jitter` | Runs the jitter benchmark (flicks per minute, shake, lag) and exits |
@@ -302,10 +308,10 @@ The app has no terminal window of its own. Options that print something use the 
 | Check | Command | What it covers |
 |---|---|---|
 | Unit tests and coverage | `native\tools\coverage.ps1 [-Open]` | Builds and runs all unit tests and the app's own checks, then shows how much of the code they run, file by file. Fails if a test fails or coverage is below 80%. |
-| Solver self-test | `native\tools\run.ps1 --selftest` | 61 checks with synthetic poses: rest pose and mirroring, hinges, grounding, Seated mode, glitch rejection, lip sync, idle animation, expressions, gaze, eyebrows and translations |
+| Solver self-test | `native\tools\run.ps1 --selftest` | 62 checks with synthetic poses: rest pose and mirroring, hinges, grounding, Seated mode, glitch rejection, lip sync, idle animation, expressions, gaze, eyebrows and translations |
 | Jitter benchmark | `native\tools\run.ps1 --jitter` | 30 s of motion through MediaPipe-like noise, glitches and dropouts |
 | Reference comparison | `native\tools\.venv\Scripts\python -I native\tests\compare_reference.py native\tests\data\pose.jpg` | This pipeline's landmarks against Google's official MediaPipe Tasks output. Needs a build and `mediapipe` installed in the venv. |
-| Package check | `native\tests\check_package.ps1` | Runs the packaged exe with only Windows on `PATH`: self-test, GPU inference, rendering, microphones, the main window, the Stream Deck channel, single start, the log, crash reports and license texts. Close the app first. |
+| Package check | `native\tests\check_package.ps1` | Runs the packaged exe with only Windows on `PATH`: self-test, GPU inference, rendering, the extension package check, the store, microphones, the main window, the Stream Deck channel, single start, the log, crash reports and license texts. Close the app first. |
 | Pop-out window | `native\tests\check_avatar_window.ps1 -Vrm <file>` | Transparency and click-through |
 | OBS capture | `native\tests\check_obs_wgc.ps1 -Vrm <file>` | What OBS's *Windows 10 (1903 and up)* method sees |
 | Control API | `node native\tests\check_remote_control.mjs` | Commands, state broadcasts, errors and refusing web origins (app running) |
@@ -331,6 +337,7 @@ The details are in [native/README.md: Verification](native/README.md#verificatio
 
 | Document | Contents |
 |---|---|
+| [CHANGELOG.md](CHANGELOG.md) | What is new in each version |
 | [native/README.md](native/README.md) | The complete user guide and technical reference for the desktop app |
 | [native/streamdeck/README.md](native/streamdeck/README.md) | The Stream Deck plugin: install, keys, protocol, architecture, development and tests |
 | [web/README.md](web/README.md) | The browser prototype and its solver |
@@ -351,4 +358,4 @@ VMagic All Body is an independent project. It isn't affiliated with VMagicMirror
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by the author.
+[`native/extensions/`](native/extensions), with everything for making extensions, is under the [MIT license](native/extensions/LICENSE). No license has been chosen yet for the rest, so all rights to it are reserved by the author.

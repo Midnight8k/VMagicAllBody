@@ -27,6 +27,7 @@ class CameraPreview;
 class ExtensionManager;
 class ExtensionServer;
 class ExtensionsPage;
+class StoreDialog;
 class QCamera;
 class QStackedWidget;
 class QTabBar;
@@ -63,6 +64,7 @@ public:
     void startExtensions(bool run);
     // Shows what the extension package asks for, and installs it if the user agrees.
     void installExtension(const QString &path);
+    void showStore();
 
 private slots:
     void startCamera();
@@ -120,6 +122,9 @@ private:
     };
 
     QWidget *buildCommandBar();
+    QPushButton *buildLanguageButton();
+    // Saves the interface language (empty: the one of Windows) and offers the restart that it needs.
+    void chooseLanguage(const QString &code);
     QWidget *buildStatusStrip();
     QWidget *buildSettings();
     bool avatarPoppedOut() const;
@@ -146,6 +151,7 @@ private:
     ExtensionServer *m_extensions = nullptr;
     ExtensionManager *m_extensionManager = nullptr;
     ExtensionsPage *m_extensionsPage = nullptr;
+    StoreDialog *m_store = nullptr; // made when it is first opened
     QTabBar *m_settingsTabs = nullptr;
     std::shared_ptr<std::function<void(int)>> m_remoteListen; // retries listening while the port is busy
     MicrophoneInput *m_mic = nullptr;

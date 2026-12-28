@@ -4,7 +4,7 @@ if(POLICY CMP0177)
 endif()
 
 project(VMagicAllBody
-    VERSION 0.2.0
+    VERSION 0.3.0
     LANGUAGES C CXX
 )
 
@@ -63,6 +63,8 @@ qt_add_library(vmab_core STATIC
     src/app/AvatarView.h
     src/app/AvatarWindow.cpp
     src/app/AvatarWindow.h
+    src/app/Backdrop.cpp
+    src/app/Backdrop.h
     src/app/CameraPreview.cpp
     src/app/CameraPreview.h
     src/app/Diagnostics.cpp
@@ -73,6 +75,10 @@ qt_add_library(vmab_core STATIC
     src/app/FlowLayout.h
     src/app/Language.cpp
     src/app/Language.h
+    src/app/LookIcon.cpp
+    src/app/LookIcon.h
+    src/app/LookPainter.cpp
+    src/app/LookPainter.h
     src/app/MainWindow.cpp
     src/app/MainWindow.h
     src/app/ModernStyle.cpp
@@ -87,6 +93,7 @@ qt_add_library(vmab_core STATIC
     src/app/SkeletonView.h
     src/app/Theme.cpp
     src/app/Theme.h
+    src/app/ThemeLook.h
     src/app/ToggleSwitch.cpp
     src/app/ToggleSwitch.h
     src/app/TrackingWorker.cpp
@@ -107,6 +114,8 @@ qt_add_library(vmab_core STATIC
     src/avatar/VrmAvatar.h
     src/extensions/ExtensionHub.cpp
     src/extensions/ExtensionHub.h
+    src/extensions/ExtensionLayer.cpp
+    src/extensions/ExtensionLayer.h
     src/extensions/ExtensionManifest.cpp
     src/extensions/ExtensionManifest.h
     src/extensions/ExtensionManager.cpp
@@ -119,6 +128,14 @@ qt_add_library(vmab_core STATIC
     src/extensions/ExtensionServer.h
     src/extensions/ExtensionsPage.cpp
     src/extensions/ExtensionsPage.h
+    src/extensions/ManifestFields.cpp
+    src/extensions/ManifestFields.h
+    src/extensions/StoreDialog.cpp
+    src/extensions/StoreDialog.h
+    src/extensions/ThemeFile.cpp
+    src/extensions/ThemeFile.h
+    src/extensions/ThemeGallery.cpp
+    src/extensions/ThemeGallery.h
     src/output/VmcSender.cpp
     src/output/VmcSender.h
     src/solver/AvatarSolver.cpp
@@ -164,6 +181,9 @@ set_target_properties(VMagicAllBody PROPERTIES WIN32_EXECUTABLE TRUE)
 if(WIN32)
     configure_file(resources/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
     target_sources(VMagicAllBody PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
+    # A new icon alone does not rebuild the resource by itself.
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/app.rc" PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/app_icon.ico")
 endif()
 
 # Window icon (title bars, taskbar, Alt+Tab); the .ico above is the executable's own icon.
@@ -201,6 +221,7 @@ qt_add_translations(
         translations/vmagicallbody_es.ts
         translations/vmagicallbody_fr.ts
         translations/vmagicallbody_ja.ts
+        translations/vmagicallbody_zh_CN.ts
     RESOURCE_PREFIX "/i18n"
     LUPDATE_OPTIONS -no-obsolete -locations none
 )
@@ -213,6 +234,7 @@ qt_add_resources(vmab_core "qt_translations"
         "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_es.qm"
         "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_fr.qm"
         "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_ja.qm"
+        "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}/qtbase_zh_CN.qm"
 )
 
 target_link_libraries(vmab_core
@@ -225,6 +247,7 @@ target_link_libraries(vmab_core
         Qt6::WebSockets
         onnxruntime::onnxruntime
         dbghelp
+        dwmapi
     PRIVATE
         vmab_miniz
 )
@@ -248,6 +271,8 @@ target_link_options(VMagicAllBody
 if(MSVC)
     target_compile_options(vmab_core PUBLIC $<$<CONFIG:Release>:/Zi>)
     target_link_options(VMagicAllBody PRIVATE "$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF>")
+    # Only the name of the .pdb goes into the exe, not the folder it was built in.
+    target_link_options(VMagicAllBody PRIVATE "$<$<CONFIG:Release>:/PDBALTPATH:%_PDB%>")
 endif()
 
 # Measuring test coverage (tools/coverage.ps1, which also turns optimisation off, so that every line keeps
@@ -275,6 +300,19 @@ set(VMAB_MODELS
     "${CMAKE_CURRENT_SOURCE_DIR}/models/face_landmarks.onnx"
     "${CMAKE_CURRENT_SOURCE_DIR}/models/face_blendshapes.onnx"
 )
+# The store inside the app: each folder in store/ becomes a package that can be installed from there.
+file(GLOB_RECURSE VMAB_THEME_INSTALLER_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/store/theme-installer/*")
+set(VMAB_THEME_INSTALLER "${CMAKE_CURRENT_BINARY_DIR}/store/theme-installer.vmabext")
+add_custom_command(OUTPUT "${VMAB_THEME_INSTALLER}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/store"
+    COMMAND "${CMAKE_COMMAND}" -E tar cf "${VMAB_THEME_INSTALLER}" --format=zip manifest.json icon.png themes
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/store/theme-installer"
+    DEPENDS ${VMAB_THEME_INSTALLER_FILES}
+    VERBATIM
+)
+add_custom_target(vmab_store ALL DEPENDS "${VMAB_THEME_INSTALLER}")
+add_dependencies(VMagicAllBody vmab_store)
+
 add_custom_command(TARGET VMagicAllBody POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "$<TARGET_FILE:onnxruntime::onnxruntime>"
@@ -304,6 +342,9 @@ install(FILES "${VMAB_DML_DLL}"
 )
 install(FILES ${VMAB_MODELS}
     DESTINATION ${CMAKE_INSTALL_BINDIR}/models
+)
+install(FILES "${VMAB_THEME_INSTALLER}"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}/store
 )
 # License texts of everything shipped in the folder.
 install(DIRECTORY licenses/

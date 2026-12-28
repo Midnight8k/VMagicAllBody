@@ -45,6 +45,10 @@ constexpr float kMaxShoulderDropDegrees = 10.0f;
 // back about the hips, as leaning in a chair does.
 constexpr float kEyeCornerSpanMetres = 0.09f;
 constexpr float kCameraFocalPerWidth = 0.78f; // focal length over image width
+// The point the head turns about, from between the eyes (metres, head axes): turning or nodding the head
+// hardly moves it, so it tells where the head is.
+const QVector3D kHeadPivot(0.0f, -0.06f, -0.09f);
+constexpr float kHeadOffsetBeta = 15.0f; // per m/s: steady while the head is still, quick as soon as it moves
 constexpr float kLeanLeverMetres = 0.6f;      // hips to eyes, sitting
 constexpr float kLeanDeadZoneMetres = 0.015f; // smaller moves (noise, small head moves) are ignored
 constexpr float kMaxLeanForwardDegrees = 30.0f;
@@ -370,6 +374,8 @@ void AvatarSolver::setSmoothing(float amount)
     for (auto &f : m_shoulderFilter) // no speed term: landmark noise would open the filter up
         f.setParams(minCutoff * kShoulderCutoffScale, 0.0f);
     m_leanFilter.setParams(minCutoff * kLeanCutoffScale, kLeanBeta);
+    for (auto &f : m_headOffsetFilter)
+        f.setParams(minCutoff * kHeadCutoffScale, kHeadOffsetBeta);
     for (auto &f : m_browFilter)
         f.setParams(minCutoff * kBrowCutoffScale, kBrowBeta);
     m_eyes.setSmoothing(minCutoff);
@@ -390,6 +396,11 @@ bool AvatarSolver::calibrate()
     m_leanRef.reset();
     m_leanRefSum = 0.0f;
     m_leanRefFrames = 0;
+    // ...and the head's resting place.
+    m_headRef.reset();
+    m_headRefSum = {};
+    m_headRefFrames = 0;
+    m_headOffset.reset();
     // Re-measure the resting eyebrow height too.
     m_browRef.reset();
     m_browRefSum = {0.0f, 0.0f};
@@ -817,6 +828,9 @@ void AvatarSolver::solveHead(const TrackingFrame *frame, const SolverOptions &op
         m_headQ.reset();
         for (auto &f : m_headFilter)
             f.reset();
+        for (auto &f : m_headOffsetFilter)
+            f.reset();
+        m_headOffset.reset();
         for (auto &f : m_browFilter)
             f.reset();
         m_browLevel = {0.0f, 0.0f};
@@ -841,6 +855,7 @@ void AvatarSolver::solveHead(const TrackingFrame *frame, const SolverOptions &op
                         m_headFilter[2].filter(q.y(), m_time), m_headFilter[3].filter(q.z(), m_time)};
     q = QQuaternion(c[0], c[1], c[2], c[3]).normalized();
     m_headQ = q;
+    solveHeadOffset(*frame, q, options);
     const QQuaternion head = q * m_headNeutral.inverted();
     set(Bone::Neck, fromWorldDelta(Bone::Neck, QQuaternion::slerp(parentWorld(Bone::Neck), head, 0.5f)), w);
     set(Bone::Head, fromWorldDelta(Bone::Head, head), w);
@@ -889,6 +904,28 @@ void AvatarSolver::solveHead(const TrackingFrame *frame, const SolverOptions &op
         e.browDownRight = down(1 - avatarLeft);
     }
     m_exprTarget = e;
+}
+
+void AvatarSolver::solveHeadOffset(const TrackingFrame &frame, const QQuaternion &headRotation, const SolverOptions &options)
+{
+    const auto &pts = frame.face->points;
+    const float span = pts[33].distanceToPoint(pts[263]);
+    if (frame.width <= 0 || span / static_cast<float>(frame.width) <= kMinRatioDenominator)
+        return;
+    const float metresPerPixel = kEyeCornerSpanMetres / span; // at the face's distance
+    const QVector3D centre(static_cast<float>(frame.width) * 0.5f, static_cast<float>(frame.height) * 0.5f, 0.0f);
+    QVector3D eyes = toCanonical((pts[33] + pts[263]) * 0.5f - centre, options.mirror) * metresPerPixel;
+    eyes.setZ(-kCameraFocalPerWidth * static_cast<float>(frame.width) * metresPerPixel);
+    const QVector3D place = eyes + headRotation.rotatedVector(kHeadPivot);
+    if (!m_headRef) {
+        m_headRefSum += place;
+        if (++m_headRefFrames < kHeadRefFrames)
+            return;
+        m_headRef = m_headRefSum / static_cast<float>(m_headRefFrames);
+    }
+    const QVector3D moved = place - *m_headRef;
+    m_headOffset = QVector3D(m_headOffsetFilter[0].filter(moved.x(), m_time), m_headOffsetFilter[1].filter(moved.y(), m_time),
+                             m_headOffsetFilter[2].filter(moved.z(), m_time));
 }
 
 void AvatarSolver::solveRoot(const TrackingFrame *frame, const QVector3D *m, bool torsoOk, const SolverOptions &options)

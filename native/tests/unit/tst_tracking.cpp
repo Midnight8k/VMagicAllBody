@@ -7,12 +7,16 @@
 #include "tracking/LandmarkStage.h"
 #include "tracking/TrackingPipeline.h"
 
+#include <QElapsedTimer>
 #include <QSignalSpy>
+#include <QThread>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
 
 #include <cmath>
 #include <numbers>
+
+#include <windows.h>
 
 using namespace TestSupport;
 
@@ -44,6 +48,15 @@ QImage quarters(QImage::Format format = QImage::Format_RGB888)
 
 QVideoFrame cameraFrame(const QImage &image) { return QVideoFrame(image.convertToFormat(QImage::Format_RGB32)); }
 
+// CPU time this process has used so far, on all its threads.
+double cpuMs()
+{
+    FILETIME created, exited, kernel, user;
+    GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user);
+    auto ms = [](const FILETIME &t) { return static_cast<double>((quint64{t.dwHighDateTime} << 32) | t.dwLowDateTime) / 1.0e4; };
+    return ms(kernel) + ms(user);
+}
+
 } // namespace
 
 class TrackingTest : public QObject
@@ -66,6 +79,7 @@ private slots:
     void faceNeedsABody();
     void reportsMissingModels();
     void workerProcessesTheNewestFrame();
+    void leavesTheCpuAloneOnAGpu();
 };
 
 void TrackingTest::anglesAndRegions()
@@ -345,6 +359,33 @@ void TrackingTest::workerProcessesTheNewestFrame()
     worker.submitFrame(cameraFrame(quarters()));
     QTRY_COMPARE(processed.size(), 2);
     QCOMPARE(processed[1][0].value<QImage>().pixelColor(2, 2), QColor(Qt::white)); // corrected
+}
+
+// The networks run on the graphics card, and nothing may keep the CPU busy between two camera frames.
+void TrackingTest::leavesTheCpuAloneOnAGpu()
+{
+    TrackingPipeline pipeline(TrackingPipeline::defaultModelDirectory(), PoseModel::Lite, ExecutionDevice::DirectML);
+    if (pipeline.device() != ExecutionDevice::DirectML)
+        QSKIP("no graphics card for DirectML");
+    const QImage portrait = photo("portrait.jpg");
+    PipelineOptions faceOnly;
+    faceOnly.hands = false;
+    constexpr int kWarmUp = 10;
+    constexpr int kFrames = 45;
+    constexpr int kFrameMs = 33;
+    double cpuBefore = 0.0;
+    QElapsedTimer clock;
+    for (int i = 0; i < kWarmUp + kFrames; ++i) {
+        if (i == kWarmUp) {
+            cpuBefore = cpuMs();
+            clock.start();
+        }
+        const TrackingFrame frame = pipeline.process(portrait, faceOnly, i + 1);
+        QVERIFY(frame.face && frame.face->blendshapes);
+        QThread::msleep(kFrameMs);
+    }
+    const double cores = (cpuMs() - cpuBefore) / static_cast<double>(clock.elapsed());
+    QVERIFY2(cores < 1.5, qPrintable(QStringLiteral("tracking keeps %1 CPU cores busy").arg(cores)));
 }
 
 VMAB_TEST_MAIN(TrackingTest)

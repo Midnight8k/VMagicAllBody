@@ -1,6 +1,7 @@
 // Installing and running extensions: packages (hostile ones too), the manager with real programs, and the page.
 #include "TestSupport.h"
 
+#include "app/SelfTest.h"
 #include "app/Theme.h"
 #include "app/ToggleSwitch.h"
 #include "extensions/ExtensionManager.h"
@@ -265,6 +266,8 @@ private slots:
     void approvalDoesNotGrow();
     void approvalGoesWithTheFolder();
     void showsBrokenOnes();
+    void keepsTheOrder();
+    void checksPackages();
     void finishesInterruptedWork();
 
     void restartsThenGivesUp();
@@ -283,6 +286,7 @@ private slots:
     void pageInstalls();
     void pageUpdates();
     void pageApproves();
+    void pageMoves();
     void pageRemoves();
     void pageHasSettings();
     void pageShowsProblems();
@@ -645,6 +649,49 @@ void ExtensionInstallTest::showsBrokenOnes()
     }
 }
 
+void ExtensionInstallTest::keepsTheOrder()
+{
+    using Direction = ExtensionManager::Direction;
+    App app;
+    const auto add = [&](const char *id, const char *name) {
+        QJsonObject manifest = probeManifest();
+        manifest["id"] = id;
+        manifest["name"] = name;
+        return app.install(manifest);
+    };
+    QVERIFY(add("a.first", "Cat").isEmpty() && add("a.second", "Ant").isEmpty() && add("a.third", "Bee").isEmpty());
+    const QString ant = QStringLiteral("a.second"), bee = QStringLiteral("a.third"), cat = QStringLiteral("a.first");
+    QCOMPARE(app.manager->ids(), (QStringList{ant, bee, cat})); // by name at first
+    app.manager->move(cat, Direction::Up);
+    app.manager->move(cat, Direction::Up);
+    app.manager->move(cat, Direction::Up); // at the top already
+    app.manager->move(bee, Direction::Down);
+    app.manager->move(QStringLiteral("a.unknown"), Direction::Down);
+    QCOMPARE(app.manager->ids(), (QStringList{cat, ant, bee}));
+    app.open(ExtensionManager::Launch::KeepOff);
+    QCOMPARE(app.manager->ids(), (QStringList{cat, ant, bee}));
+    app.manager->remove(cat, ExtensionManager::OwnFiles::Keep);
+    QTRY_VERIFY(!app.info(cat));
+    QVERIFY(add("a.first", "Cat").isEmpty()); // back again: as new, below the others
+    QVERIFY(add("a.fourth", "Aardvark").isEmpty());
+    QCOMPARE(app.manager->ids(), (QStringList{ant, bee, QStringLiteral("a.fourth"), cat}));
+}
+
+// --check-extension, which authors use before they hand out a package.
+void ExtensionInstallTest::checksPackages()
+{
+    const App app;
+    QString text;
+    QTextStream out(&text);
+    QCOMPARE(runExtensionCheck(app.package(probeManifest()), out), 0);
+    QVERIFY2(text.contains(kId) && text.contains(QLatin1String("permissions: pose.read")), qPrintable(text));
+    text.clear();
+    QJsonObject manifest = probeManifest();
+    manifest.remove("author");
+    QCOMPARE(runExtensionCheck(app.package(manifest), out), 1);
+    QVERIFY2(text.contains(QLatin1String("\"author\"")), qPrintable(text));
+}
+
 void ExtensionInstallTest::finishesInterruptedWork()
 {
     App app;
@@ -943,11 +990,17 @@ bool shows(const QWidget &page, const QString &text)
 template <typename T>
 T *control(const QWidget &page, const QString &text)
 {
-    QCoreApplication::processEvents(); // new cards appear with the next events
-    for (T *b : page.findChildren<T *>()) {
-        if (b->isVisibleTo(&page) && (b->accessibleName() == text || b->property("text").toString() == text))
-            return b;
-    }
+    T *found = nullptr;
+    const auto appears = [&] {
+        for (T *b : page.findChildren<T *>()) {
+            if (b->isVisibleTo(&page) && (b->accessibleName() == text || b->property("text").toString() == text))
+                found = b;
+        }
+        return found != nullptr;
+    };
+    QCoreApplication::processEvents(); // new cards appear with the next events, which may bring newer ones still
+    if (QTest::qWaitFor(appears, 1000))
+        return found;
     qFatal("no \"%s\"", qPrintable(text));
     std::abort(); // qFatal() does not return, but the compiler does not know
 }
@@ -1037,6 +1090,31 @@ void ExtensionInstallTest::pageApproves()
     button(page, "Allow…")->click();
     QVERIFY(app.reaches(State::Running));
     QVERIFY(control<ToggleSwitch>(page, QStringLiteral("Probe 1.0.0"))->isEnabled());
+}
+
+void ExtensionInstallTest::pageMoves()
+{
+    App app;
+    ExtensionsPage page(*app.manager, *app.server, QStringLiteral("en"));
+    page.show();
+    for (const char *name : {"Ant", "Bee", "Cat"}) {
+        QJsonObject manifest = probeManifest();
+        manifest["id"] = QStringLiteral("a.") + QString::fromLatin1(name).toLower();
+        manifest["name"] = name;
+        VERIFY_INSTALLED(app, manifest);
+    }
+    QTRY_VERIFY(app.manager->ids().size() == 3);
+    button(page, "Details of Bee")->click(); // the only one open
+    QVERIFY(button(page, "Move up")->isEnabled() && button(page, "Move down")->isEnabled());
+    button(page, "Move up")->click();
+    QCOMPARE(app.manager->ids(), (QStringList{QStringLiteral("a.bee"), QStringLiteral("a.ant"), QStringLiteral("a.cat")}));
+    QVERIFY(!button(page, "Move up")->isEnabled()); // the details are still open, at the top now
+    QCOMPARE(page.focusWidget(), button(page, "Move down")); // for the keyboard
+    button(page, "Move down")->click();
+    QCOMPARE(page.focusWidget(), button(page, "Move down"));
+    button(page, "Move down")->click();
+    QCOMPARE(app.manager->ids().last(), QStringLiteral("a.bee"));
+    QVERIFY(!button(page, "Move down")->isEnabled());
 }
 
 void ExtensionInstallTest::pageRemoves()

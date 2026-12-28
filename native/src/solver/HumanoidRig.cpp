@@ -125,7 +125,7 @@ std::optional<Bone> HumanoidRig::parent(Bone bone) const
 void HumanoidRig::resetPose()
 {
     m_local.fill(QQuaternion());
-    m_hipsPosition = m_restOffset[0];
+    setHipsPosition(m_restOffset[0]);
 }
 
 QQuaternion HumanoidRig::worldRotation(Bone bone) const

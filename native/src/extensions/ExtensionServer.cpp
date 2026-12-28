@@ -94,7 +94,14 @@ void ExtensionServer::setState(const AppState &state)
 }
 
 void ExtensionServer::publish(PoseStage stage, const HumanoidRig &rig, const Expressions &expressions,
-                              const std::array<bool, kGateCount> &tracked, double timeSeconds)
+                              const std::array<bool, kGateCount> &tracked, double timeSeconds, const std::optional<QVector3D> &headOffset)
 {
-    m_hub->publish(stage, rig, expressions, tracked, timeSeconds);
+    m_hub->publish(stage, rig, expressions, tracked, timeSeconds, headOffset);
+}
+
+void ExtensionServer::applyOverrides(HumanoidRig &rig, Expressions &expressions, float dt, float seated)
+{
+    for (const auto &[id, change] : m_hub->takeChanges())
+        m_layer.change(id, change);
+    m_layer.apply(rig, expressions, dt, seated);
 }

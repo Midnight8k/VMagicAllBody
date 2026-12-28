@@ -31,6 +31,27 @@ Invoke-Packaged 'tracking models (ONNX Runtime + DirectML)' @('--image', (Join-P
 $render = Join-Path $env:TEMP 'vmab_package_render.png'
 Invoke-Packaged 'avatar rendering (OpenGL, JPEG/PNG textures)' @('--render', $Vrm, '--out', $render, '--pose', 'seated') {
     param($o) (Test-Path $render) -and $o -match 'rendered' }
+# A good extension package is accepted, and one with a '\' in a name refused. Installing needs the user's yes.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+function New-TestExtension([string]$file, [string]$program) {
+    Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+    $zip = [System.IO.Compression.ZipFile]::Open($file, [System.IO.Compression.ZipArchiveMode]::Create)
+    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $native 'extensions\examples\wave\manifest.json'), 'manifest.json') | Out-Null
+    $zip.CreateEntry($program).Open().Dispose()
+    $zip.Dispose()
+}
+$extension = Join-Path $env:TEMP 'vmab_package_check.vmabext'
+New-TestExtension $extension 'wave.exe'
+Invoke-Packaged 'extension package check' @('--check-extension', $extension) { param($o)
+    New-TestExtension $extension 'data\wave.exe'
+    $o -match 'valid extension: com\.vmagicallbody\.wave' -and (& $exe '--check-extension' $extension 2>&1 | Out-String) -match 'not a valid extension' }
+Remove-Item -LiteralPath $extension
+# What the store offers can be installed.
+$store = @(Get-ChildItem -LiteralPath (Join-Path $App 'store') -Filter '*.vmabext' -ErrorAction SilentlyContinue)
+$results['the store has the themes'] = if ($store.Name -contains 'theme-installer.vmabext') { 'PASS' } else { 'FAIL (theme-installer.vmabext is missing)' }
+foreach ($file in $store) {
+    Invoke-Packaged "store: $($file.Name)" @('--check-extension', $file.FullName) { param($o) $o -match 'valid extension' }
+}
 Invoke-Packaged 'microphones (Qt Multimedia)' @('--probe-mics') { param($o) $o -match 'opened' }
 
 # The GUI: the main window must appear and close cleanly.

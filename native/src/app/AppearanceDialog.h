@@ -21,6 +21,9 @@ public:
     // The other installed fonts that can show Latin text, in alphabetical order.
     static QStringList otherFonts();
 
+signals:
+    void storeRequested();
+
 protected:
     void showEvent(QShowEvent *event) override;
 
@@ -28,6 +31,7 @@ private:
     void showChoices(); // from the theme, without changing it
     void fitToContent();
 
+    QComboBox *m_look = nullptr;
     QComboBox *m_scheme = nullptr;
     QCheckBox *m_highContrast = nullptr;
     QLabel *m_windowsContrast = nullptr;

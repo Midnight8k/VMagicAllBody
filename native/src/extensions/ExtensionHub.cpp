@@ -9,8 +9,10 @@
 #include <QWebSocket>
 #include <QWebSocketCorsAuthenticator>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 namespace {
@@ -34,17 +36,10 @@ constexpr int kMaxPoseRate = 60;
 constexpr double kPoseTolerance = 0.002;
 constexpr qsizetype kMaxStatusText = 120;
 constexpr qsizetype kMaxQuoted = 40; // of a wrong value, repeated in an error
-
-constexpr std::pair<const char *, float Expressions::*> kExpressions[] = {
-    {"blinkLeft", &Expressions::blinkLeft},         {"blinkRight", &Expressions::blinkRight},
-    {"aa", &Expressions::aa},                       {"ih", &Expressions::ih},
-    {"ou", &Expressions::ou},                       {"ee", &Expressions::ee},
-    {"oh", &Expressions::oh},                       {"happy", &Expressions::happy},
-    {"sad", &Expressions::sad},                     {"browUpLeft", &Expressions::browUpLeft},
-    {"browUpRight", &Expressions::browUpRight},     {"browDownLeft", &Expressions::browDownLeft},
-    {"browDownRight", &Expressions::browDownRight}, {"lookYaw", &Expressions::lookYaw},
-    {"lookPitch", &Expressions::lookPitch},
-};
+constexpr int kMinHoldMs = 50;
+constexpr int kMaxHoldMs = 5000;
+constexpr int kDefaultHoldMs = 500;
+constexpr double kMinRotationLength = 1.0e-3; // shorter ones have no direction to speak of
 
 // In GatePart order.
 constexpr const char *kPartNames[] = {"Torso",     "Head",       "LeftArm",     "RightArm", "LeftHand",
@@ -168,6 +163,7 @@ void ExtensionHub::removeExtension(const QString &id)
             continue;
         if (it->socket)
             dismiss(it->socket);
+        change(id, ExtensionChange::release());
         m_extensions.erase(it);
         return;
     }
@@ -224,6 +220,7 @@ void ExtensionHub::onDisconnected(QWebSocket *socket)
     countSubscribers();
     if (const auto extension = m_extensions.find(token); extension != m_extensions.end() && extension->socket == socket) {
         extension->socket = nullptr;
+        change(extension->manifest.id, ExtensionChange::release()); // nothing it did stays behind
         emit connectedChanged(extension->manifest.id, false);
     }
 }
@@ -309,8 +306,8 @@ void ExtensionHub::hello(QWebSocket *socket, Client &client, const QJsonObject &
     for (int i = 0; i < kBoneCount; ++i)
         bones.append(HumanoidRig::unityName(static_cast<Bone>(i)));
     QJsonArray expressions;
-    for (const auto &entry : kExpressions)
-        expressions.append(QLatin1String(entry.first));
+    for (const ExpressionField &field : kExpressionFields)
+        expressions.append(QLatin1String(field.name));
     send(socket, {{"type", "welcome"},
                   {"api", api},
                   {"app", QCoreApplication::applicationVersion()},
@@ -342,9 +339,15 @@ void ExtensionHub::handle(QWebSocket *socket, Client &client, const QString &typ
         command(message);
     } else if (type == QLatin1String("status")) {
         reportStatus(extension->manifest.id, message);
-    } else if (type == QLatin1String("setPose") || type == QLatin1String("setExpressions") || type == QLatin1String("release")) {
+    } else if (type == QLatin1String("setPose")) {
         need(ExtensionPermission::PoseWrite);
-        throw Refusal{"not_available", QStringLiteral("this version of the app cannot do \"%1\" yet").arg(type)};
+        setPose(extension->manifest.id, message);
+    } else if (type == QLatin1String("setExpressions")) {
+        need(ExtensionPermission::PoseWrite);
+        setExpressions(extension->manifest.id, message);
+    } else if (type == QLatin1String("release")) {
+        need(ExtensionPermission::PoseWrite);
+        change(extension->manifest.id, ExtensionChange::release());
     } else if (type == QLatin1String("hello")) {
         throw Refusal{"bad_message", QStringLiteral("\"hello\" was already said")};
     } else {
@@ -406,6 +409,128 @@ void ExtensionHub::reportStatus(const QString &id, const QJsonObject &message)
     emit statusReported(id, status, text);
 }
 
+// ------------------------------------------------------------------ moving the avatar
+
+void ExtensionHub::change(const QString &id, const ExtensionChange &change)
+{
+    const QMutexLocker lock(&m_changesMutex);
+    ExtensionChange &waiting = m_changes[id];
+    if (change.pose)
+        waiting.pose = change.pose;
+    if (change.expressions)
+        waiting.expressions = change.expressions;
+    if (change.body)
+        waiting.body = change.body;
+}
+
+std::map<QString, ExtensionChange> ExtensionHub::takeChanges()
+{
+    const QMutexLocker lock(&m_changesMutex);
+    return std::exchange(m_changes, {});
+}
+
+// "mode", "weight" and "holdMs", which setPose and setExpressions have in common.
+template <typename Value>
+ExtensionOverride<Value> ExtensionHub::readOverride(const QJsonObject &message)
+{
+    ExtensionOverride<Value> result;
+    const QString mode = message.value(QLatin1String("mode")).toString(QStringLiteral("replace"));
+    if (mode == QLatin1String("add"))
+        result.mode = BlendMode::Add;
+    else if (mode != QLatin1String("replace"))
+        throw Refusal{"bad_value", QStringLiteral("\"mode\" must be \"replace\" or \"add\"")};
+    const QJsonValue weight = message.value(QLatin1String("weight"));
+    if (!weight.isUndefined()) {
+        if (!weight.isDouble() || !(weight.toDouble() >= 0.0 && weight.toDouble() <= 1.0))
+            throw Refusal{"bad_value", QStringLiteral("\"weight\" must be a number from 0 to 1")};
+        result.weight = static_cast<float>(weight.toDouble());
+    }
+    const QJsonValue hold = message.value(QLatin1String("holdMs"));
+    const double holdMs = hold.isUndefined() ? kDefaultHoldMs : hold.toDouble(-1.0);
+    if (!(holdMs >= kMinHoldMs && holdMs <= kMaxHoldMs))
+        throw Refusal{"bad_value", QStringLiteral("\"holdMs\" must be a number from %1 to %2").arg(kMinHoldMs).arg(kMaxHoldMs)};
+    result.holdSeconds = static_cast<float>(holdMs / 1000.0);
+    return result;
+}
+
+// setPose's "offset". Without one, an earlier one is let go of, like bones that are left out.
+BodyOverride ExtensionHub::readOffset(const QJsonObject &message)
+{
+    BodyOverride result = readOverride<QVector3D>(message);
+    result.mode = BlendMode::Add; // there is nothing to replace
+    const QJsonValue offset = message.value(QLatin1String("offset"));
+    if (offset.isUndefined())
+        return result;
+    const QJsonArray numbers = offset.toArray();
+    QVector3D metres;
+    for (int i = 0; i < 3; ++i) {
+        const double value = numbers.at(i).toDouble(std::nan(""));
+        if (numbers.size() != 3 || !std::isfinite(value))
+            throw Refusal{"bad_value", QStringLiteral("\"offset\" must be metres [x, y, z]")};
+        metres[i] = static_cast<float>(std::clamp(value, -static_cast<double>(kMaxBodyOffset), static_cast<double>(kMaxBodyOffset)));
+    }
+    result.values.emplace_back(0, metres);
+    return result;
+}
+
+void ExtensionHub::setPose(const QString &id, const QJsonObject &message)
+{
+    static const QHash<QString, int> kBones = [] {
+        QHash<QString, int> bones;
+        for (int i = 0; i < kBoneCount; ++i)
+            bones.insert(HumanoidRig::unityName(static_cast<Bone>(i)), i);
+        return bones;
+    }();
+    PoseOverride pose = readOverride<QQuaternion>(message);
+    if (!message.value(QLatin1String("bones")).isObject())
+        throw Refusal{"bad_value", QStringLiteral("\"bones\" must be an object of rotations by bone name")};
+    const QJsonObject bones = message.value(QLatin1String("bones")).toObject();
+    for (auto it = bones.begin(); it != bones.end(); ++it) {
+        const int bone = kBones.value(it.key(), -1);
+        if (bone < 0)
+            throw Refusal{"bad_value", QStringLiteral("there is no bone \"%1\"").arg(it.key().left(kMaxQuoted))};
+        if (bone == boneIndex(Bone::Hips)) // the feet would leave the ground
+            throw Refusal{"bad_value", QStringLiteral("\"Hips\" cannot be turned; turn the Spine and the legs, or use \"offset\"")};
+        const QJsonArray numbers = it.value().toArray();
+        std::array<double, 4> q{};
+        double squares = 0.0;
+        bool good = numbers.size() == 4;
+        for (int i = 0; good && i < 4; ++i) {
+            good = numbers.at(i).isDouble();
+            q[static_cast<size_t>(i)] = numbers.at(i).toDouble();
+            squares += q[static_cast<size_t>(i)] * q[static_cast<size_t>(i)];
+        }
+        const double length = std::sqrt(squares);
+        if (!good || !std::isfinite(length) || length < kMinRotationLength)
+            throw Refusal{"bad_value", QStringLiteral("\"%1\" must be a rotation [x, y, z, w]").arg(it.key())};
+        pose.values.emplace_back(bone, QQuaternion(static_cast<float>(q[3] / length), static_cast<float>(q[0] / length),
+                                                   static_cast<float>(q[1] / length), static_cast<float>(q[2] / length)));
+    }
+    change(id, {pose, std::nullopt, readOffset(message)});
+}
+
+void ExtensionHub::setExpressions(const QString &id, const QJsonObject &message)
+{
+    ExpressionOverride expressions = readOverride<float>(message);
+    if (!message.value(QLatin1String("values")).isObject())
+        throw Refusal{"bad_value", QStringLiteral("\"values\" must be an object of numbers by expression name")};
+    const QJsonObject values = message.value(QLatin1String("values")).toObject();
+    for (auto it = values.begin(); it != values.end(); ++it) {
+        const auto field = std::find_if(std::begin(kExpressionFields), std::end(kExpressionFields),
+                                        [&](const ExpressionField &f) { return it.key() == QLatin1String(f.name); });
+        if (field == std::end(kExpressionFields))
+            throw Refusal{"bad_value", QStringLiteral("there is no expression \"%1\"").arg(it.key().left(kMaxQuoted))};
+        const double value = it.value().toDouble(std::nan(""));
+        if (!std::isfinite(value))
+            throw Refusal{"bad_value", QStringLiteral("\"%1\" must be a number").arg(it.key())};
+        // "add" may also take away from what is tracked.
+        const double lowest = field->angle || expressions.mode == BlendMode::Add ? -field->limit : 0.0;
+        expressions.values.emplace_back(static_cast<int>(field - std::begin(kExpressionFields)),
+                                        static_cast<float>(std::clamp(value, lowest, static_cast<double>(field->limit))));
+    }
+    change(id, {std::nullopt, expressions});
+}
+
 // ------------------------------------------------------------------ poses
 
 void ExtensionHub::countSubscribers()
@@ -420,14 +545,14 @@ void ExtensionHub::countSubscribers()
 }
 
 void ExtensionHub::publish(PoseStage stage, const HumanoidRig &rig, const Expressions &expressions,
-                           const std::array<bool, kGateCount> &tracked, double timeSeconds)
+                           const std::array<bool, kGateCount> &tracked, double timeSeconds, const std::optional<QVector3D> &headOffset)
 {
     const auto index = static_cast<size_t>(stage);
     if (m_subscribers[index] == 0)
         return;
     {
         const QMutexLocker lock(&m_mutex);
-        m_pending[index] = Snapshot{rig, expressions, tracked, timeSeconds};
+        m_pending[index] = Snapshot{rig, expressions, tracked, timeSeconds, headOffset};
     }
     if (!m_sendQueued.exchange(true))
         QMetaObject::invokeMethod(this, &ExtensionHub::sendPending, Qt::QueuedConnection);
@@ -464,17 +589,19 @@ void ExtensionHub::sendPending()
                                  QJsonArray{rounded(q.x()), rounded(q.y()), rounded(q.z()), rounded(q.scalar())});
                 }
                 QJsonObject expressions;
-                for (const auto &[name, member] : kExpressions)
-                    expressions.insert(QLatin1String(name), rounded(pose.expressions.*member));
+                for (const ExpressionField &field : kExpressionFields)
+                    expressions.insert(QLatin1String(field.name), rounded(pose.expressions.*field.member));
                 QJsonObject tracking;
                 for (size_t part = 0; part < pose.tracked.size(); ++part)
                     tracking.insert(QLatin1String(kPartNames[part]), pose.tracked[part]);
                 const QVector3D hips = pose.rig.hipsPosition();
+                const QVector3D head = pose.headOffset.value_or(QVector3D());
                 text = toText({{"type", "pose"},
                                {"stage", i == static_cast<size_t>(PoseStage::Final) ? "final" : "tracked"},
                                {"time", std::round(pose.time * 1.0e3) / 1.0e3},
                                {"tracking", tracking},
                                {"hips", QJsonArray{rounded(hips.x()), rounded(hips.y()), rounded(hips.z())}},
+                               {"headOffset", pose.headOffset ? QJsonValue(QJsonArray{rounded(head.x()), rounded(head.y()), rounded(head.z())}) : QJsonValue()},
                                {"bones", bones},
                                {"expressions", expressions}});
             }

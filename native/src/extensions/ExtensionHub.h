@@ -1,5 +1,6 @@
 #pragma once
 
+#include "extensions/ExtensionLayer.h"
 #include "extensions/ExtensionServer.h"
 
 #include <QElapsedTimer>
@@ -18,8 +19,8 @@
 
 class QWebSocket;
 
-// The part of ExtensionServer that lives on the extension thread. Except for publish(), every method must
-// be called on that thread.
+// The part of ExtensionServer that lives on the extension thread. Except for publish() and takeChanges(),
+// every method must be called on that thread.
 class ExtensionHub : public QObject
 {
     Q_OBJECT
@@ -43,7 +44,10 @@ public:
 
     // Thread-safe. Only the newest pose is kept, so a busy hub never builds a backlog.
     void publish(PoseStage stage, const HumanoidRig &rig, const Expressions &expressions,
-                 const std::array<bool, kGateCount> &tracked, double timeSeconds);
+                 const std::array<bool, kGateCount> &tracked, double timeSeconds, const std::optional<QVector3D> &headOffset);
+    // Thread-safe. What extensions asked for since the last call, by extension id. Only the newest of each
+    // kind is kept.
+    std::map<QString, ExtensionChange> takeChanges();
 
 signals:
     void bodyModeRequested(BodyMode mode);
@@ -77,6 +81,7 @@ private:
         Expressions expressions;
         std::array<bool, kGateCount> tracked{};
         double time = 0.0;
+        std::optional<QVector3D> headOffset = std::nullopt;
     };
     // A refused message: goes back to the sender as an "error".
     struct Refusal { const char *code; QString message; };
@@ -90,12 +95,19 @@ private:
     void subscribe(Client &client, const QJsonObject &message);
     void command(const QJsonObject &message);
     void reportStatus(const QString &id, const QJsonObject &message);
+    void setPose(const QString &id, const QJsonObject &message);
+    void setExpressions(const QString &id, const QJsonObject &message);
+
+    static BodyOverride readOffset(const QJsonObject &message);
+    template <typename Value>
+    static ExtensionOverride<Value> readOverride(const QJsonObject &message);
 
     bool withinRate(QWebSocket *socket, Client &client);
     void sendPending();
     void checkHeartbeats();
     Extension *find(const QString &id);
     void countSubscribers();
+    void change(const QString &id, const ExtensionChange &change);
     static void send(QWebSocket *socket, const QJsonObject &message);
     static void refuseAndClose(QWebSocket *socket, const Refusal &refusal);
     static void dismiss(QWebSocket *socket); // "shutdown", then closes
@@ -114,4 +126,7 @@ private:
     QMutex m_mutex; // guards m_pending
     std::array<std::optional<Snapshot>, kPoseStageCount> m_pending;
     std::atomic_bool m_sendQueued = false;
+
+    QMutex m_changesMutex; // guards m_changes
+    std::map<QString, ExtensionChange> m_changes;
 };

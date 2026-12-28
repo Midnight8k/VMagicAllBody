@@ -4,6 +4,7 @@
 #include "app/SelfTest.h"
 #include "app/SingleInstance.h"
 #include "app/Theme.h"
+#include "extensions/ExtensionManager.h"
 #include "tracking/TrackingPipeline.h"
 #include "tracking/TrackingTypes.h"
 
@@ -74,8 +75,6 @@ int main(int argc, char *argv[])
     for (int size : {16, 32, 48, 256})
         icon.addFile(QStringLiteral(":/icons/app_icon_%1.png").arg(size), QSize(size, size));
     QApplication::setWindowIcon(icon);
-    // Fluent 2 look (light/dark follows Windows unless chosen in the app), see app/Theme.h.
-    Theme::instance().install(app);
     qRegisterMetaType<TrackingFrame>();
 
     QCommandLineParser parser;
@@ -112,7 +111,7 @@ int main(int argc, char *argv[])
                                           QStringLiteral("Start with the avatar in the transparent desktop window."));
     const QCommandLineOption languageOption(QStringLiteral("language"),
                                             QStringLiteral("Show the interface in this language for this run only "
-                                                           "(en, pt_BR, es, fr, ja); the saved choice is unchanged."),
+                                                           "(en, pt_BR, es, fr, ja, zh_CN); the saved choice is unchanged."),
                                             QStringLiteral("code"));
     const QCommandLineOption newInstance(QStringLiteral("new-instance"),
                                          QStringLiteral("Open another copy even if the app is already running."));
@@ -122,11 +121,17 @@ int main(int argc, char *argv[])
                                        QStringLiteral("Crash on purpose, to check that a crash report is written."));
     const QCommandLineOption installOption(QStringLiteral("install-extension"),
                                            QStringLiteral("Ask whether to install this extension (.vmabext)."), QStringLiteral("file"));
+    const QCommandLineOption checkOption(QStringLiteral("check-extension"),
+                                         QStringLiteral("Check an extension package (.vmabext) as when installing it, and exit."),
+                                         QStringLiteral("file"));
     const QCommandLineOption noExtensions(QStringLiteral("no-extensions"),
                                           QStringLiteral("Start without running any extension, for troubleshooting."));
-    parser.addOptions({newInstance, installOption, noExtensions, afterRestart, crashTest, selfTest, jitter, imageTest, frames, seatedOption, cpu, probeCameras, probeMics, voiceFile, calibrateWav, renderVrm, renderOut, renderPose, avatarOption, popOutOption, languageOption});
+    parser.addOptions({newInstance, installOption, checkOption, noExtensions, afterRestart, crashTest, selfTest, jitter, imageTest, frames, seatedOption, cpu, probeCameras, probeMics, voiceFile, calibrateWav, renderVrm, renderOut, renderPose, avatarOption, popOutOption, languageOption});
     parser.process(app);
     installUiTranslators(app, resolveUiLanguage(parser.value(languageOption)));
+    // Fluent 2 look (light/dark follows Windows unless chosen in the app), see app/Theme.h.
+    // After the language, which picks the font for Chinese and Japanese.
+    Theme::instance().install(app);
 
     QTextStream out(stdout);
     if (parser.isSet(selfTest))
@@ -141,6 +146,8 @@ int main(int argc, char *argv[])
         return runVoiceFile(parser.value(voiceFile), parser.value(calibrateWav), out);
     if (parser.isSet(probeCameras))
         return runCameraProbe(out);
+    if (parser.isSet(checkOption))
+        return runExtensionCheck(parser.value(checkOption), out);
     if (parser.isSet(imageTest)) {
         bool ok = false;
         const int n = parser.value(frames).toInt(&ok);
@@ -182,6 +189,8 @@ int main(int argc, char *argv[])
         RaiseException(EXCEPTION_ACCESS_VIOLATION, EXCEPTION_NONCONTINUABLE, 0, nullptr);
     }
 
+    // Before the window, so that it opens in the look that the user chose.
+    Theme::instance().setLooks(ExtensionManager::installedThemes(ExtensionManager::Folders::standard(), currentUiLanguage()));
     MainWindow window;
     window.show();
     QObject::connect(&instance, &SingleInstance::requested, &window, [&window](const QJsonObject &request) {

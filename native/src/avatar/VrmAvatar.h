@@ -94,7 +94,8 @@ public:
     // Whether the happy expression leaves the eyelids to the tracked blinks (see splitHappy()).
     bool happyKeepsEyesOpen() const { return !m_expressions[HappyEyes].binds.empty(); }
     bool hasSad() const { return !m_expressions[Sad].binds.empty(); }
-    // Height of the hips joint above the floor in the rest pose, and in the current pose.
+    // Height of the hips joint above the floor in the rest pose, and in the current pose without
+    // HumanoidRig::hipsShift(): what the camera is aimed by.
     float restHipsHeight() const { return m_restHipsHeight; }
     float hipsHeight() const;
 
@@ -183,6 +184,7 @@ private:
     float m_hipsScale = 1.0f; // model hips height / rig hips height
     float m_height = 1.6f;
     float m_restHipsHeight = 0.8f;
+    float m_hipsShiftY = 0.0f; // metres, of the current pose
     int m_hipsNode = -1;
     QVector3D m_rigRestHips;
 };

@@ -39,6 +39,7 @@ vmab_add_test(tst_extension_install)
 vmab_add_test(tst_extensions)
 vmab_add_test(tst_mainwindow)
 vmab_add_test(tst_services)
+vmab_add_test(tst_themes)
 vmab_add_test(tst_tracking)
 vmab_add_test(tst_widgets)
 

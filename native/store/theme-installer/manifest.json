@@ -1,0 +1,31 @@
+{
+  "manifest": 1,
+  "id": "com.vmagicallbody.theme-installer",
+  "name": {
+    "en": "Theme installer",
+    "pt_BR": "Instalador de temas",
+    "es": "Instalador de temas",
+    "fr": "Installateur de thèmes",
+    "ja": "テーマインストーラー",
+    "zh_CN": "主题安装器"
+  },
+  "version": "1.0.1",
+  "author": "Midnight8k",
+  "description": {
+    "en": "Four themes that change how the whole app looks: Frutiger Aero, Handwritten, Windows 11 and OpenDyslexic.",
+    "pt_BR": "Quatro temas que mudam a aparência de todo o aplicativo: Frutiger Aero, Escrito à mão, Windows 11 e OpenDyslexic.",
+    "es": "Cuatro temas que cambian el aspecto de toda la aplicación: Frutiger Aero, Escrito a mano, Windows 11 y OpenDyslexic.",
+    "fr": "Quatre thèmes qui changent l'apparence de toute l'application : Frutiger Aero, Écrit à la main, Windows 11 et OpenDyslexic.",
+    "ja": "アプリ全体の見た目を変える 4 つのテーマ：Frutiger Aero、手書き、Windows 11、OpenDyslexic。",
+    "zh_CN": "四个可改变整个应用外观的主题：Frutiger Aero、手写、Windows 11 和 OpenDyslexic。"
+  },
+  "icon": "icon.png",
+  "api": 1,
+  "minAppVersion": "0.3.0",
+  "themes": [
+    "themes/frutiger-aero/theme.json",
+    "themes/handwritten/theme.json",
+    "themes/windows-11/theme.json",
+    "themes/opendyslexic/theme.json"
+  ]
+}

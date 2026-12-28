@@ -64,12 +64,32 @@
             <translation>リセット</translation>
         </message>
         <message>
-            <source>Go back to the Windows theme, font and text size.</source>
-            <translation>Windows のテーマ、フォント、文字の大きさに戻します。</translation>
+            <source>Go back to the standard theme and to the light or dark mode, font and text size of Windows.</source>
+            <translation>標準のテーマと、Windows のライト/ダーク モード、フォント、文字の大きさに戻します。</translation>
         </message>
         <message>
             <source>Use Windows setting (%1%)</source>
             <translation>Windows の設定を使う (%1%)</translation>
+        </message>
+        <message>
+            <source>More themes…</source>
+            <translation>ほかのテーマ…</translation>
+        </message>
+        <message>
+            <source>Opens the store.</source>
+            <translation>ストアを開きます。</translation>
+        </message>
+        <message>
+            <source>Light or dark</source>
+            <translation>ライト/ダーク</translation>
+        </message>
+        <message>
+            <source>Standard</source>
+            <translation>標準</translation>
+        </message>
+        <message>
+            <source>Theme font (%1)</source>
+            <translation>テーマのフォント (%1)</translation>
         </message>
     </context>
     <context>
@@ -220,8 +240,8 @@
             <translation>全身/着席モードとハンドトラッキングを切り替え、キャリブレーションする</translation>
         </message>
         <message>
-            <source>Extensions are separate programs that work with your avatar.</source>
-            <translation>拡張機能は、アバターと連携する別のプログラムです。</translation>
+            <source>Extensions are separate programs that work with your avatar, or themes that change how the app looks.</source>
+            <translation>拡張機能は、アバターと連携する別のプログラム、またはアプリの見た目を変えるテーマです。</translation>
         </message>
         <message>
             <source>Install extension…</source>
@@ -352,6 +372,22 @@
             <translation>求めている許可:</translation>
         </message>
         <message>
+            <source>Move up</source>
+            <translation>上へ移動</translation>
+        </message>
+        <message>
+            <source>Move down</source>
+            <translation>下へ移動</translation>
+        </message>
+        <message>
+            <source>Where two extensions move the same part of the avatar, the one higher in the list wins.</source>
+            <translation>2 つの拡張機能がアバターの同じ部分を動かすときは、リストで上にあるほうが優先されます。</translation>
+        </message>
+        <message>
+            <source>%1 is now number %2 of %3.</source>
+            <translation>%1 は %3 件中 %2 番目になりました。</translation>
+        </message>
+        <message>
             <source>Open log</source>
             <translation>ログを開く</translation>
         </message>
@@ -418,6 +454,26 @@
         <message>
             <source>Off: up to %1 extensions can run at once</source>
             <translation>オフ: 同時に実行できる拡張機能は %1 個までです</translation>
+        </message>
+        <message>
+            <source>Open store</source>
+            <translation>ストアを開く</translation>
+        </message>
+        <message>
+            <source>It adds these themes:</source>
+            <translation>次のテーマが追加されます:</translation>
+        </message>
+        <message>
+            <source>It has no program: it can only change how the app looks.</source>
+            <translation>プログラムは含まれていません。変更できるのはアプリの見た目だけです。</translation>
+        </message>
+        <message>
+            <source>Remove &quot;%1&quot; and its themes? If you use one of them, the app goes back to its standard look.</source>
+            <translation>「%1」とそのテーマを削除しますか? 使用中のテーマがある場合、アプリは標準の見た目に戻ります。</translation>
+        </message>
+        <message>
+            <source>Themes: %1. Choose one in the store or under Appearance.</source>
+            <translation>テーマ: %1。ストアか「外観」で選べます。</translation>
         </message>
     </context>
     <context>
@@ -675,8 +731,8 @@ OBS: 「VMagic All Body avatar」の「ウィンドウキャプチャ」を追�
             <translation>外観</translation>
         </message>
         <message>
-            <source>Light or dark, high contrast, font and text size. (Ctrl+,)</source>
-            <translation>ライトまたはダーク、ハイコントラスト、フォント、文字の大きさ。(Ctrl+,)</translation>
+            <source>Theme, light or dark, high contrast, font and text size. (Ctrl+,)</source>
+            <translation>テーマ、ライトまたはダーク、ハイコントラスト、フォント、文字の大きさ。(Ctrl+,)</translation>
         </message>
         <message>
             <source>Text size: %1%</source>
@@ -1164,6 +1220,14 @@ pose %3 ms · hands %4 ms · face %5 ms</source>
             <source>Extensions</source>
             <translation>拡張機能</translation>
         </message>
+        <message>
+            <source>Store</source>
+            <translation>ストア</translation>
+        </message>
+        <message>
+            <source>Themes and other extras for the app.</source>
+            <translation>アプリ用のテーマなどの追加機能です。</translation>
+        </message>
     </context>
     <context>
         <name>MicrophoneInput</name>
@@ -1197,6 +1261,92 @@ pose %3 ms · hands %4 ms · face %5 ms</source>
         <message>
             <source>Drag to orbit, scroll to zoom. Green = face direction.</source>
             <translation>ドラッグで回転、ホイールでズーム。緑 = 顔の向き。</translation>
+        </message>
+    </context>
+    <context>
+        <name>StoreDialog</name>
+        <message>
+            <source>Store</source>
+            <translation>ストア</translation>
+        </message>
+        <message>
+            <source>Extras for VMagic All Body. They came with the app, so nothing is downloaded.</source>
+            <translation>VMagic All Body の追加機能です。アプリに付属しているため、ダウンロードは行われません。</translation>
+        </message>
+        <message>
+            <source>The store is empty. Installing the app again brings its extras back.</source>
+            <translation>ストアは空です。アプリをもう一度インストールすると、追加機能が元に戻ります。</translation>
+        </message>
+        <message>
+            <source>%1 by %2</source>
+            <translation>%1 作成者: %2</translation>
+        </message>
+        <message>
+            <source>Remove…</source>
+            <translation>削除…</translation>
+        </message>
+        <message>
+            <source>This is a second copy of the app. Install extensions in the first one.</source>
+            <translation>これは 2 つ目に起動したアプリです。拡張機能は 1 つ目のアプリでインストールしてください。</translation>
+        </message>
+        <message>
+            <source>Update</source>
+            <translation>更新</translation>
+        </message>
+        <message>
+            <source>Repair</source>
+            <translation>修復</translation>
+        </message>
+        <message>
+            <source>Install</source>
+            <translation>インストール</translation>
+        </message>
+        <message>
+            <source>Installing…</source>
+            <translation>インストール中…</translation>
+        </message>
+        <message>
+            <source>Installed, version %1</source>
+            <translation>インストール済み、バージョン %1</translation>
+        </message>
+        <message>
+            <source>Installed</source>
+            <translation>インストール済み</translation>
+        </message>
+    </context>
+    <context>
+        <name>ThemeGallery</name>
+        <message>
+            <source>High contrast is on, so a theme only changes the font.</source>
+            <translation>ハイコントラストがオンのため、テーマで変わるのはフォントだけです。</translation>
+        </message>
+        <message>
+            <source>Standard</source>
+            <translation>標準</translation>
+        </message>
+        <message>
+            <source>The app&apos;s own look, in your Windows colours.</source>
+            <translation>アプリ本来の見た目です。Windows の色を使います。</translation>
+        </message>
+        <message>
+            <source>Preview of %1</source>
+            <translation>%1 のプレビュー</translation>
+        </message>
+        <message>
+            <source>%1 is in use.</source>
+            <translation>%1 を使用中です。</translation>
+        </message>
+        <message>
+            <source>Use %1</source>
+            <translation>%1 を使う</translation>
+        </message>
+        <message>
+            <source>In use</source>
+            <translation>使用中</translation>
+        </message>
+        <message>
+            <source>Use</source>
+            <translation>使う</translation>
         </message>
     </context>
     <context>

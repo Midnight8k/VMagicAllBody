@@ -1,16 +1,19 @@
 #pragma once
 
 #include "app/RemoteControl.h"
+#include "extensions/ExtensionLayer.h"
 #include "extensions/ExtensionManifest.h"
 #include "solver/AvatarSolver.h"
 #include "solver/HumanoidRig.h"
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QThread>
 
 #include <array>
 #include <chrono>
+#include <optional>
 
 class ExtensionHub;
 
@@ -61,9 +64,14 @@ public:
     void setLanguage(const QString &code);
     // Tells every connected extension, when something changed.
     void setState(const AppState &state);
-    // Called every tick. Costs next to nothing while no extension is subscribed to `stage`.
+    // Called every tick. Costs next to nothing while no extension is subscribed to `stage`. `headOffset` is
+    // AvatarSolver::headOffset().
     void publish(PoseStage stage, const HumanoidRig &rig, const Expressions &expressions,
-                 const std::array<bool, kGateCount> &tracked, double timeSeconds);
+                 const std::array<bool, kGateCount> &tracked, double timeSeconds, const std::optional<QVector3D> &headOffset = std::nullopt);
+    // Called every tick between the two stages: blends in what extensions ask for (see ExtensionLayer::apply()).
+    void applyOverrides(HumanoidRig &rig, Expressions &expressions, float dt, float seated = 0.0f);
+    // Whose wish counts when two extensions move the same thing: that of the one named first.
+    void setOrder(const QStringList &ids) { m_layer.setOrder(ids); }
 
 signals:
     // It is connected but has not answered for too long. Nothing is done about it here.
@@ -82,4 +90,5 @@ private:
     QThread m_thread;
     ExtensionHub *m_hub = nullptr; // owned by m_thread (deleteLater on finish)
     quint16 m_port = 0;
+    ExtensionLayer m_layer;
 };

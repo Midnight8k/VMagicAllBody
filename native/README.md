@@ -13,6 +13,7 @@ The window follows **Fluent 2**, the Windows 11 design language, built on Qt Wid
   - The hands button, shown only when seated.
   - **Pop out avatar**.
   - **Appearance**: theme, contrast, font and text size (also **Ctrl+,**).
+  - **Store**: themes that come with the app.
 - **Viewport:** the avatar, in a rounded card.
 - **Status strip:**
   - One chip per tracked body part: ● tracking, ○ not tracking.
@@ -21,8 +22,9 @@ The window follows **Fluent 2**, the Windows 11 design language, built on Qt Wid
 - **Settings** (right), split into pages: **Avatar · Camera · Tracking · Voice · Output**. The app reopens on the last page you used.
 
 **Look:**
-- **Appearance** opens a small window. Every choice there applies to the whole app at once and is remembered; **Reset** goes back to the Windows look.
-  - **Theme:** follow Windows' light/dark setting live (the default), or always Light or Dark.
+- **Appearance** opens a small window. Every choice there applies to the whole app at once and is remembered; **Reset** goes back to the standard theme and your Windows settings.
+  - **Theme:** the standard one, or one from the **Store**.
+  - **Light or dark:** follow Windows' light/dark setting live (the default), or always Light or Dark.
   - **High contrast:** black and white with strong outlines, for light and dark. If a Windows contrast theme is on, the app uses its colours instead.
   - **Font:** any installed text font. The easiest to read come first: Verdana, Tahoma, Calibri and others, and Atkinson Hyperlegible, Lexend or OpenDyslexic if you have installed them. Symbol fonts are left out.
   - **Text size:** follow Windows' *Accessibility > Text size* (the default), or 100% to 200%. **Ctrl+Plus**, **Ctrl+Minus** and **Ctrl+0** change it from the main window.
@@ -46,13 +48,13 @@ The window follows **Fluent 2**, the Windows 11 design language, built on Qt Wid
 
 Open a `.vrm` with **Open VRM…** (Avatar page) or drop one on the window; the last avatar reopens automatically. Use **Background…** for a solid colour, for example green to chroma-key the window in OBS.
 
-**Language** (Avatar page): English, Português (Brasil), Español, Français or 日本語.
-- **Use Windows setting** (the default) picks the first of your Windows display languages the app has. Any Portuguese gets Brazilian Portuguese, and any other language gets English.
+**Language** (the button with the globe at the top): English, Português (Brasil), Español, Français, 日本語 or 简体中文 (Simplified Chinese).
+- **Use Windows setting** (the default) picks the first of your Windows display languages the app has. Any Portuguese gets Brazilian Portuguese, any Chinese gets Simplified Chinese, and any other language gets English.
 - **When it takes effect:** a new choice applies after a restart, and the app offers to restart right away.
 - **What's translated:** every screen, message and tooltip, and Qt's own file and colour dialogs. The vowel calibration uses example words from each language.
 - **What stays the same:** the window titles stay in English, because OBS window captures find the windows by title. Keyboard shortcuts are the same in every language.
 - **Long translations:** long labels wrap, and button rows stack when the panel is too narrow, so no page needs a wider panel in any language.
-- **Trying a language:** `VMagicAllBody.exe --language ja` (or `pt_BR`, `es`, `fr`, `en`) shows that language for one run without changing the saved choice.
+- **Trying a language:** `VMagicAllBody.exe --language ja` (or `pt_BR`, `es`, `fr`, `zh_CN`, `en`) shows that language for one run without changing the saved choice.
 
 **Expressions** (Avatar page) come from Google's MediaPipe face blendshape model. It reads the face mesh and scores 52 ARKit-style face movements (smile, frown, jaw open, pucker…) every frame.
 - **Happy** when you smile; **sad** when the corners of your mouth turn down, more clearly with the inner eyebrows raised. A smile cancels sad.
@@ -166,15 +168,31 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
 - **Source:** `streamdeck/com.vmagicallbody.control.sdPlugin/` (plain HTML/JavaScript, no build step). `tools/make_streamdeck_icons.py` draws its key images.
 - **More:** [streamdeck/README.md](streamdeck/README.md) explains how the plugin works, how to develop and debug it, how to add a key, and how to troubleshoot it.
 
-**Extensions** (the last settings page) are separate programs that work with the app. An extension can read the live pose and expressions, and use the app's body mode, hand tracking and calibrate controls. Letting extensions move the avatar comes later; [the design](../docs/extensions-design.md) describes the whole plan and the protocol.
+**Extensions** (the last settings page) are separate programs that work with the app. An extension can read the live pose and expressions, move the avatar, and use the app's body mode, hand tracking and calibrate controls. [The design](../docs/extensions-design.md) explains how it all works.
 - **Install one:** choose **Install extension…**, drop the `.vmabext` file on the window, or double-click it (with the installed app). The app shows who made it and what it asks for, and installs nothing until you agree.
 - **Use it:** each extension has a switch, a status and, under **Details**, its own settings, its permissions, its log and **Remove…**.
+- **When it moves the avatar:** its movements blend with your tracking, and go out over VMC too. When it stops, crashes or is switched off, the avatar is back to your tracking within a quarter of a second. Where two extensions move the same part, the one higher in the list wins: **Details → Move up** and **Move down**.
 - **Update it:** install the newer file. The question names both versions and points out new permissions. Settings are kept.
 - **Not sandboxed:** permissions limit what the app hands over, not what the program can do on the PC. Install only extensions you trust.
 - **If one misbehaves:** a program that exits is started again up to three times, and one that hangs is ended. Nothing keeps running after the app closes, even if the app crashes. `--no-extensions` starts the app without running any.
 - **Where the app listens:** on `127.0.0.1` and a free port, and only once there is an extension to run. Web pages are always refused.
-- **For developers:** turn on **Developer tools** and choose **Load folder…** to run an extension from its own folder (example manifest: `tests/data/extension-check/`). To run its program yourself, in a debugger for example, switch the extension off and use **Copy connection details**. Loaded folders last until the app closes.
-- **Source:** `src/extensions/`.
+- **To make one:** see [extensions/README.md](extensions/README.md), with two examples, the protocol and the packing tool. **Developer tools → Load folder…** runs an extension from its own folder. To run its program yourself, in a debugger for example, switch the extension off and use **Copy connection details**. Loaded folders last until the app closes.
+- **Source:** `src/extensions/`. `ExtensionLayer` does the blending.
+
+**Store** (command bar) lists the themes and other extras that come with the app. Nothing is downloaded. Install the **Theme installer**, then press **Use** on a theme; the whole app changes at once.
+
+| Theme | What it looks like |
+|---|---|
+| **Frutiger Aero** | Glossy glass on a blue sky with green hills and bubbles; at night in the dark |
+| **Handwritten** | Pen lines on ruled paper, or chalk on a blackboard, in the Patrick Hand font |
+| **Windows 11** | The buttons, colours and icons of Windows 11, with your wallpaper blurred behind them |
+| **OpenDyslexic** | The OpenDyslexic font on calm colours |
+
+- **Every theme has a light and a dark version,** and is checked for contrast before it can be installed.
+- **Your own choices win:** a font you picked, your text size, and high contrast, in which a theme only changes the font.
+- **To go back:** choose **Standard** in the store or under **Appearance**.
+- **To make one:** see [extensions/THEMES.md](extensions/THEMES.md). A theme has no program in it.
+- **Source:** the themes are in `store/theme-installer/`, which the build packs into `store/theme-installer.vmabext` beside the app. `src/app/LookPainter` and `Backdrop` draw them.
 
 **Pop out avatar** (command bar) moves the avatar into a borderless, see-through window on your desktop (a "desktop mascot"). Clicks on empty areas go through to the windows behind it.
 - **Move it:** drag the avatar.
@@ -303,10 +321,11 @@ The tests are in `tests\unit\`, one program per area, written with Qt Test:
 | `tst_avatar` | Reading glTF and VRM 0.x/1.0 files (broken ones too), posing, expressions, constraints, hair, drawing |
 | `tst_tracking` | Cropping, the neural networks on the pictures in `tests\data`, the tracking worker |
 | `tst_services` | VMC output, the Stream Deck channel, single start, log and crash reports, languages, microphone input |
-| `tst_extensions` | Extension manifests, tokens, permissions, commands, poses and their rate, message limits, slow programs |
+| `tst_extensions` | Extension manifests, tokens, permissions, commands, poses and their rate, message limits, slow programs, moving the avatar (blending, fading, order), the example manifests |
 | `tst_extension_install` | Extension packages (hostile ones too), installing, updating and removing, programs that exit, hang or leave others behind, the Extensions page |
+| `tst_themes` | Theme packages (bad ones too), the contrast of what each theme really draws, every control in every theme, and the store: installing, updating, removing |
 | `tst_widgets` | Theme (contrast, font, text size), the Appearance window, widgets, keyboard and screen reader support, camera preview, avatar view, desktop avatar window, vowel calibration |
-| `tst_mainwindow` | Every setting, a name for every control, nothing cut off with large text, opening avatars, camera frames, errors, restoring the settings |
+| `tst_mainwindow` | Every setting, a name for every control, nothing cut off with large text, opening avatars, camera frames, extensions that move the avatar, errors, restoring the settings |
 
 The solver's behaviour is checked by `--selftest`, which runs along with them.
 
@@ -331,7 +350,7 @@ What goes into the folder:
 - **Tracking:** ONNX Runtime and DirectML, plus the tracking models in `models\`.
 - **Microsoft Visual C++ runtime DLLs,** copied next to the exe, so no separate redistributable install is needed.
 
-**Check the package:** `tests\check_package.ps1` runs the packaged exe with only Windows on PATH. It checks the solver self-test, GPU inference (face expression scores included), avatar rendering, microphones, the main window opening and closing, the Stream Deck control channel answering while it runs, and the plugin file. It also checks that no terminal opens, that a second start hands over to the first, that the log and a crash report are written, and that the license texts are there. Close the app before running it.
+**Check the package:** `tests\check_package.ps1` runs the packaged exe with only Windows on PATH. It checks the solver self-test, GPU inference (face expression scores included), avatar rendering, checking extension packages, the store, microphones, the main window opening and closing, the Stream Deck control channel answering while it runs, and the plugin file. It also checks that no terminal opens, that a second start hands over to the first, that the log and a crash report are written, and that the license texts are there. Close the app before running it.
 
 **Making a release:**
 1. Raise `VERSION` in `CMakeLists.txt`. The exe, the About section, the log, the zip and the installer all take it from there.
@@ -363,7 +382,7 @@ The camera image goes through four stages:
 2. **Tracking thread** (ONNX Runtime + DirectML, about 8 ms per frame on an RX 7800 XT):
    - **Pose:** an SSD detector runs first. After that the 33-point pose landmark model follows the person using its own ROI.
    - **Hands:** the crop is seeded from the pose's wrist, index and pinky points (MediaPipe Holistic style), so handedness is always known. After that the hand landmark model tracks the hand with its own ROI.
-   - **Face:** the crop is seeded from the pose's face points. After that the 478-point face mesh (with irises, MediaPipe Face Landmarker's model) tracks the face with its own ROI. The blendshape model then turns 146 of those points into 52 expression scores. It's tiny, so it runs on the CPU (well under a millisecond).
+   - **Face:** the crop is seeded from the pose's face points. After that the 478-point face mesh (with irises, MediaPipe Face Landmarker's model) tracks the face with its own ROI. The blendshape model then turns 146 of those points into 52 expression scores. It's tiny, so it runs on one CPU thread (well under a millisecond; more threads would only spin between frames).
 3. **GUI thread:** `AvatarSolver` retargets the landmarks onto a normalized humanoid rig (rest = identity). It uses One Euro filters, confidence gates, a fade to rest pose on loss, and grounding.
    - **Flick reduction:**
      - Glitch rejection: a landmark that jumps in one frame is held until the next frame confirms the jump.
@@ -444,12 +463,13 @@ The poses are:
   - With vowel calibration, each voice first saying "ah, ee, oo, eh, oh":
     - text-to-speech words: 7 of 10 right instead of 5 (male "spa" now 'a', female "bed" now 'e')
     - a synthetic voice far from the adult templates: 5 of 5 instead of 2
-- **Solver self-test:** `run.ps1 --selftest` runs 61 checks, synthetic poses, lip sync, idle animation, expressions, eye gaze, eyebrows and languages:
+- **Solver self-test:** `run.ps1 --selftest` runs 62 checks, synthetic poses, lip sync, idle animation, expressions, eye gaze, eyebrows and languages:
   - rest pose and mirroring
   - elbow and knee hinge
   - grounding
   - finger curl and head turn
   - Seated mode: sitting pose, ignoring guessed hips, upright torso while you lean sideways and twist, leaning forward and back from the face's distance (head turns and nods ignored, head and resting arms kept), shoulder shrug and tilt, shoulders steady under loose clothing, no sideways sway, arms following tracked hands, stopping and restarting hand tracking (hands on the lap), untracked arms staying still while the shoulder and arm landmarks jump, and switching back to full body
+  - the head's place, which extensions can read: follows the head sideways and up, hardly its turning, and is gone without a face
   - glitch rejection, and a noise regression run of the jitter benchmark (no flicks, limited shake, in both modes), sitting still, even movement, hips at the image edge and short dropouts
   - lip sync: vowel recognition, ignoring noise and typing, mixing camera and voice, and vowel calibration
   - idle animation:

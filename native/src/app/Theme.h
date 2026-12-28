@@ -1,10 +1,14 @@
 #pragma once
 
+#include "app/ThemeLook.h"
+
 #include <QColor>
+#include <QList>
 #include <QObject>
 #include <QString>
 
 class QApplication;
+class QFont;
 
 // Colour roles, named after Fluent 2 (the Windows 11 design language) so they map one to one onto it.
 // Every colour in the UI comes from here; nothing else hard-codes a colour.
@@ -19,6 +23,8 @@ struct ThemeTokens
     QColor controlFillHover;
     QColor controlFillPressed;
     QColor controlStroke;        // control outlines; >= 3:1 against the card (WCAG 1.4.11)
+    QColor controlEdge;          // decorative outline of buttons, whose text says what they are; may be see-through
+    QColor controlEdgeStrong;    // the same, where the light makes it stand out
     QColor cardStroke;           // decorative card outline
     QColor dividerStroke;
     QColor textPrimary;          // >= 4.5:1 on cards
@@ -81,12 +87,29 @@ public:
     // Text size in per cent (kMinTextSize..kMaxTextSize); 0 follows the Windows accessibility setting.
     void setTextSizePreference(int percent);
     int textSizePreference() const { return m_textSize; }
+    // The installed looks that can be chosen; the saved one is shown as soon as it is among them.
+    void setLooks(const QList<ThemeLook> &looks);
+    const QList<ThemeLook> &looks() const { return m_looks; }
+    // One of looks() by its key; empty for the app's own look. High contrast keeps only the font of a look.
+    void setLookPreference(const QString &key);
+    QString lookPreference() const { return m_look.key; } // empty if the saved one is not installed
     // The next larger (+1) or smaller (-1) text size.
     void stepTextSize(int direction);
     void resetPreferences();
 
     double textScale() const; // 1.0 = 100 %
+    // How much more room a line of text needs than in the Windows font at 100 %; at least textScale().
+    double textWidth() const;
     const ThemeTokens &tokens() const { return m_tokens; }
+    const ThemeLook &look() const { return m_shown; } // as it is shown now: in high contrast, a plain one
+    // The font of a look, at body size, for text in 100 % size. Loads it if necessary.
+    static QFont fontOf(const ThemeLook &look);
+    static ThemeTokens tokensOf(const ThemeLook &look, bool dark);
+    // Why the look would be hard to read (in English, for its author), or nothing.
+    static QString readingProblem(const ThemeLook &look, bool dark);
+    enum class ColourRole { Unknown, Solid, Decorative, }; // decorative ones may be see-through
+    static ColourRole colourRole(const QString &name);
+    static bool isLookFont(const QString &family); // only there because a look brought it
     static QString defaultFontFamily();
     // Windows Settings > Accessibility > Text size, in per cent.
     static int windowsTextSize();
@@ -104,16 +127,20 @@ private:
     Theme() = default;
     void apply();
     void followWindows(); // applies again if a Windows setting changed that Qt does not report
-    static ThemeTokens makeTokens(bool dark, const QColor &systemAccent);
+    static ThemeTokens makeTokens(bool dark, const QColor &systemAccent, const ThemeLook &look);
     static ThemeTokens makeHighContrastTokens(bool dark);
     static ThemeTokens makeWindowsContrastTokens();
-    static QString styleSheet(const ThemeTokens &t, double textScale);
+    static QString styleSheet(const ThemeTokens &t, const ThemeLook &look, double textScale);
 
     QApplication *m_app = nullptr;
     Qt::ColorScheme m_preference = Qt::ColorScheme::Unknown;
     bool m_highContrast = false;
     QString m_font;
     int m_textSize = 0;
+    QList<ThemeLook> m_looks;
+    QString m_lookKey; // the saved choice, which may not be installed
+    ThemeLook m_look;  // the chosen one
+    ThemeLook m_shown; // see look()
     // The Windows settings that the current look was made with.
     int m_windowsTextSize = 100;
     bool m_windowsContrast = false;

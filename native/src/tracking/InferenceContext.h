@@ -19,7 +19,7 @@ enum class ExecutionDevice { DirectML, Cpu };
 class OnnxModel
 {
 public:
-    OnnxModel(Ort::Env &env, const QString &path, ExecutionDevice preferred);
+    OnnxModel(Ort::Env &env, const QString &path, ExecutionDevice preferred, int cpuThreads);
     ~OnnxModel();
     OnnxModel(const OnnxModel &) = delete;
     OnnxModel &operator=(const OnnxModel &) = delete;
@@ -50,7 +50,9 @@ public:
     InferenceContext &operator=(const InferenceContext &) = delete;
 
     // Throws std::runtime_error with a readable message when the model cannot be loaded at all.
-    std::unique_ptr<OnnxModel> load(const QString &path, ExecutionDevice preferred);
+    // `cpuThreads` is for a model that runs on the CPU; 0 picks a number that suits a large one. Give a tiny
+    // model 1: ONNX Runtime's extra threads keep spinning between frames, which costs far more than they save.
+    std::unique_ptr<OnnxModel> load(const QString &path, ExecutionDevice preferred, int cpuThreads = 0);
 
 private:
     std::unique_ptr<Ort::Env> m_env;

@@ -1,0 +1,42 @@
+{
+  "$schema": "../manifest.schema.json",
+  "manifest": 1,
+  "id": "com.vmagicallbody.body-sway",
+  "name": { "en": "Body Sway", "pt_BR": "Balanço do corpo", "es": "Balanceo del cuerpo", "fr": "Balancement du corps", "ja": "ボディスウェイ", "zh_CN": "身体摆动" },
+  "version": "1.1.0",
+  "author": "Midnight8k",
+  "description": {
+    "en": "The avatar's body follows your head, like a 2D VTuber model: move, tilt or turn your head and the body sways with it. Works in Seated mode.",
+    "pt_BR": "O corpo do avatar segue a sua cabeça, como um modelo VTuber 2D: mova, incline ou vire a cabeça e o corpo balança junto. Funciona no modo Sentado.",
+    "es": "El cuerpo del avatar sigue tu cabeza, como un modelo VTuber 2D: mueve, inclina o gira la cabeza y el cuerpo se balancea con ella. Funciona en el modo Sentado.",
+    "fr": "Le corps de l'avatar suit votre tête, comme un modèle VTuber 2D : bougez, penchez ou tournez la tête et le corps se balance avec elle. Fonctionne en mode Assis.",
+    "ja": "2D の VTuber モデルのように、アバターの体が頭の動きについていきます。頭を動かしたり、傾けたり、向きを変えたりすると、体も一緒に揺れます。座りモードで使えます。",
+    "zh_CN": "像 2D VTuber 模型一样，虚拟形象的身体会跟随你的头部：移动、歪头或转头时，身体也会随之摆动。适用于坐姿模式。"
+  },
+  "api": 1,
+  "minAppVersion": "0.3.0",
+  "run": { "program": "body_sway.exe" },
+  "permissions": ["pose.read", "pose.write"],
+  "settings": [
+    {
+      "key": "sway", "type": "number", "min": 0, "max": 200, "step": 10, "default": 100,
+      "label": { "en": "Side-to-side sway (%)", "pt_BR": "Balanço lateral (%)", "es": "Balanceo lateral (%)", "fr": "Balancement latéral (%)", "ja": "左右の揺れ (%)", "zh_CN": "左右摆动 (%)" }
+    },
+    {
+      "key": "bounce", "type": "number", "min": 0, "max": 200, "step": 10, "default": 100,
+      "label": { "en": "Up-and-down movement (%)", "pt_BR": "Movimento para cima e para baixo (%)", "es": "Movimiento arriba y abajo (%)", "fr": "Mouvement de haut en bas (%)", "ja": "上下の動き (%)", "zh_CN": "上下移动 (%)" }
+    },
+    {
+      "key": "turn", "type": "number", "min": 0, "max": 200, "step": 10, "default": 100,
+      "label": { "en": "Turn with the head (%)", "pt_BR": "Virar com a cabeça (%)", "es": "Girar con la cabeza (%)", "fr": "Tourner avec la tête (%)", "ja": "頭と一緒に向きを変える (%)", "zh_CN": "随头部转动 (%)" }
+    },
+    {
+      "key": "nod", "type": "number", "min": 0, "max": 200, "step": 10, "default": 100,
+      "label": { "en": "Lean when you nod (%)", "pt_BR": "Inclinar ao acenar com a cabeça (%)", "es": "Inclinarse al asentir (%)", "fr": "Se pencher en hochant la tête (%)", "ja": "うなずくと体を傾ける (%)", "zh_CN": "点头时倾身 (%)" }
+    },
+    {
+      "key": "softness", "type": "number", "min": 0, "max": 100, "step": 5, "default": 10,
+      "label": { "en": "Softness (%)", "pt_BR": "Suavidade (%)", "es": "Suavidad (%)", "fr": "Douceur (%)", "ja": "やわらかさ (%)", "zh_CN": "柔和度 (%)" }
+    }
+  ]
+}

@@ -3,9 +3,12 @@
 #include "app/Accessibility.h"
 #include "app/DropDown.h"
 #include "app/FlowLayout.h"
+#include "app/LookIcon.h"
 #include "app/ToggleSwitch.h"
 #include "extensions/ExtensionPackage.h"
+#include "extensions/ThemeFile.h"
 
+#include <QApplication>
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -16,7 +19,6 @@
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHBoxLayout>
-#include <QImageReader>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -39,7 +41,6 @@ constexpr int kSpacing = 8;
 constexpr int kFieldSpacing = 4;
 constexpr int kCardPadding = 12;
 constexpr int kIconSize = 32;
-constexpr int kMaxIconSide = 1024; // larger pictures are not even decoded
 constexpr int kMaxDecimals = 6;
 const QString kDeveloperToolsKey = QStringLiteral("extensions/developerTools");
 
@@ -107,10 +108,17 @@ ExtensionsPage::ExtensionsPage(ExtensionManager &manager, ExtensionServer &serve
     auto *column = new QVBoxLayout(this);
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(kSectionSpacing);
-    column->addWidget(plainLabel(tr("Extensions are separate programs that work with your avatar."), "secondary"));
+    column->addWidget(plainLabel(tr("Extensions are separate programs that work with your avatar, or themes that change how the app looks."), "secondary"));
+    auto *actions = new FlowLayout(kSpacing, kSpacing);
+    auto *store = new QPushButton(tr("Open store"));
+    setLookIcon(store, LookIcon::Store);
+    connect(store, &QPushButton::clicked, this, &ExtensionsPage::storeRequested);
+    actions->addWidget(store);
     m_installButton = new QPushButton(tr("Install extension…"));
+    setLookIcon(m_installButton, LookIcon::Add);
     connect(m_installButton, &QPushButton::clicked, this, &ExtensionsPage::chooseFile);
-    column->addWidget(m_installButton, 0, Qt::AlignLeft);
+    actions->addWidget(m_installButton);
+    column->addLayout(actions);
     m_note = plainLabel(QString(), "caption");
     column->addWidget(m_note);
     m_list = new QVBoxLayout;
@@ -128,6 +136,7 @@ ExtensionsPage::ExtensionsPage(ExtensionManager &manager, ExtensionServer &serve
                                          "To run it yourself, switch it off and copy the connection details into a PowerShell window."),
                                       "secondary"));
     auto *load = new QPushButton(tr("Load folder…"));
+    setLookIcon(load, LookIcon::Folder);
     connect(load, &QPushButton::clicked, this, &ExtensionsPage::chooseFolder);
     toolsColumn->addWidget(load, 0, Qt::AlignLeft);
     column->addWidget(tools);
@@ -191,6 +200,23 @@ bool ExtensionsPage::agrees(const Question &question)
     return box.clickedButton() == agree;
 }
 
+// Themes are only colours, fonts and pictures that the app draws itself, so there is nothing to warn of.
+bool ExtensionsPage::agreesToThemes(const Question &question, const QList<ThemeLook> &themes)
+{
+    QStringList lines;
+    for (const ThemeLook &look : themes)
+        lines.append(QStringLiteral("•  ") + look.name);
+    QMessageBox box(QMessageBox::Question, question.title, QString(), QMessageBox::NoButton, this);
+    box.setTextFormat(Qt::PlainText);
+    box.setText(question.text + QStringLiteral("\n\n") + tr("It adds these themes:") + QLatin1Char('\n') + lines.join(QLatin1Char('\n'))
+                + QStringLiteral("\n\n") + tr("It has no program: it can only change how the app looks."));
+    QPushButton *agree = box.addButton(question.button, QMessageBox::AcceptRole);
+    box.setEscapeButton(box.addButton(QMessageBox::Cancel));
+    box.setDefaultButton(agree);
+    box.exec();
+    return box.clickedButton() == agree;
+}
+
 void ExtensionsPage::chooseFile()
 {
     const QStringList files = QFileDialog::getOpenFileNames(this, tr("Install extension"), QString(), tr("Extensions (*.vmabext)"));
@@ -198,9 +224,9 @@ void ExtensionsPage::chooseFile()
         installFile(file);
 }
 
-void ExtensionsPage::installFile(const QString &path)
+void ExtensionsPage::installFile(const QString &path, Source source)
 {
-    m_files.append(path);
+    m_files.append({path, source});
     installNext();
 }
 
@@ -212,8 +238,9 @@ void ExtensionsPage::installNext()
         rebuild(); // the button and the note
 }
 
-void ExtensionsPage::askToInstall(const QString &path)
+void ExtensionsPage::askToInstall(const File &file)
 {
+    const QString &path = file.path;
     const QScopedValueRollback asking(m_asking, true);
     if (!m_manager.isStarted()) {
         tell(tr("Install extension"), tr("This is a second copy of the app."), tr("Install extensions in the first one."));
@@ -238,7 +265,7 @@ void ExtensionsPage::askToInstall(const QString &path)
         if (old->state != ExtensionManager::State::NotApproved)
             question.known = old->allowed;
     }
-    if (agrees(question))
+    if (manifest.hasProgram() ? agrees(question) : file.source == Source::Store || agreesToThemes(question, package->themes()))
         m_manager.install(std::move(package));
 }
 
@@ -249,8 +276,10 @@ void ExtensionsPage::askToApprove(const QString &id)
         return;
     const QScopedValueRollback asking(m_asking, true);
     const ExtensionManifest manifest = info->manifest;
-    if (agrees({tr("Allow extension"), tr("Allow \"%1\" %2 by %3?").arg(manifest.name, manifest.version.toString(), manifest.author),
-                tr("Allow"), manifest.permissions, manifest.permissions}))
+    const Question question{tr("Allow extension"),
+                            tr("Allow \"%1\" %2 by %3?").arg(manifest.name, manifest.version.toString(), manifest.author), tr("Allow"),
+                            manifest.permissions, manifest.permissions};
+    if (manifest.hasProgram() ? agrees(question) : agreesToThemes(question, QList<ThemeLook>(info->themes)))
         m_manager.approve(id);
 }
 
@@ -264,11 +293,17 @@ void ExtensionsPage::askToRemove(const QString &id)
         return;
     }
     const QScopedValueRollback asking(m_asking, true);
-    QMessageBox box(QMessageBox::Question, tr("Remove extension"), QString(), QMessageBox::NoButton, this);
+    QWidget *asker = QApplication::activeWindow(); // this window, or the store
+    QMessageBox box(QMessageBox::Question, tr("Remove extension"), QString(), QMessageBox::NoButton, asker ? asker : this);
     box.setTextFormat(Qt::PlainText);
-    box.setText(tr("Remove \"%1\"? Its program and its settings are deleted.").arg(info->manifest.name.isEmpty() ? id : info->manifest.name));
-    auto *files = new QCheckBox(tr("Also delete the files it has saved"));
-    box.setCheckBox(files);
+    const QString name = info->manifest.name.isEmpty() ? id : info->manifest.name;
+    const bool onlyThemes = !info->themes.isEmpty();
+    box.setText(onlyThemes ? tr("Remove \"%1\" and its themes? If you use one of them, the app goes back to its standard look.").arg(name)
+                           : tr("Remove \"%1\"? Its program and its settings are deleted.").arg(name));
+    auto *files = new QCheckBox(tr("Also delete the files it has saved"), &box);
+    files->setVisible(!onlyThemes);
+    if (!onlyThemes)
+        box.setCheckBox(files);
     QPushButton *remove = box.addButton(tr("Remove"), QMessageBox::AcceptRole);
     QPushButton *cancel = box.addButton(QMessageBox::Cancel);
     box.setDefaultButton(cancel);
@@ -296,10 +331,16 @@ bool ExtensionsPage::loadFolder(const QString &folder)
         tell(tr("Load extension folder"), tr("This folder has no valid extension."), error);
         return false;
     }
-    if (!agrees({tr("Load extension folder"),
-                 tr("Allow \"%1\" %2 by %3?").arg(manifest->name, manifest->version.toString(), manifest->author), tr("Allow"),
-                 manifest->permissions, manifest->permissions}))
+    if (!manifest->hasProgram()) {
+        if (!ThemeFile::readAll(*manifest, ThemeFile::folderReader(folder), m_language, &error)) {
+            tell(tr("Load extension folder"), tr("This folder has no valid extension."), error);
+            return false;
+        }
+    } else if (!agrees({tr("Load extension folder"),
+                        tr("Allow \"%1\" %2 by %3?").arg(manifest->name, manifest->version.toString(), manifest->author), tr("Allow"),
+                        manifest->permissions, manifest->permissions})) {
         return false;
+    }
     m_open[manifest->id] = true; // the author needs what is in there
     if (!m_manager.load(folder, *manifest)) {
         tell(tr("Load extension folder"), tr("%1 is installed already.").arg(manifest->name), tr("Remove it first."));
@@ -338,6 +379,8 @@ void ExtensionsPage::rebuild()
     const QStringList ids = m_manager.ids();
     for (const QString &id : ids) {
         m_list->addWidget(makeCard(*m_manager.find(id)));
+        m_cards[id].up->setEnabled(id != ids.first());
+        m_cards[id].down->setEnabled(id != ids.last());
         update(id);
     }
 }
@@ -356,13 +399,11 @@ QWidget *ExtensionsPage::makeCard(const ExtensionManager::Info &info)
     auto *header = new QHBoxLayout;
     header->setSpacing(kSpacing);
     if (!info.manifest.icon.isEmpty()) {
-        QImageReader reader(info.folder + QLatin1Char('/') + info.manifest.icon, "png"); // whatever it calls itself
-        reader.setAutoDetectImageFormat(false);
-        if (const QSize size = reader.size(); size.isValid() && size.width() <= kMaxIconSide && size.height() <= kMaxIconSide) {
+        QFile file(info.folder + QLatin1Char('/') + info.manifest.icon);
+        if (QPixmap picture = file.open(QIODevice::ReadOnly) ? readExtensionIcon(file) : QPixmap(); !picture.isNull()) {
             auto *icon = new QLabel;
             const qreal ratio = devicePixelRatioF();
-            QPixmap picture = QPixmap::fromImage(reader.read())
-                                  .scaled(QSize(kIconSize, kIconSize) * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            picture = picture.scaled(QSize(kIconSize, kIconSize) * ratio, Qt::KeepAspectRatio, Qt::SmoothTransformation);
             picture.setDevicePixelRatio(ratio);
             icon->setPixmap(picture);
             header->addWidget(icon, 0, Qt::AlignTop);
@@ -372,6 +413,10 @@ QWidget *ExtensionsPage::makeCard(const ExtensionManager::Info &info)
     card.onSwitch = new ToggleSwitch(withoutMnemonic(title));
     connect(card.onSwitch, &QCheckBox::clicked, this, [this, id](bool on) { m_manager.setOn(id, on); update(id); });
     header->addWidget(card.onSwitch, 1);
+    if (!info.themes.isEmpty()) { // nothing to switch on: its themes are there to be chosen
+        card.onSwitch->hide();
+        header->addWidget(plainLabel(title), 1);
+    }
     column->addLayout(header);
     if (!broken) {
         column->addWidget(plainLabel(tr("by %1").arg(info.manifest.author), "caption"));
@@ -386,7 +431,7 @@ QWidget *ExtensionsPage::makeCard(const ExtensionManager::Info &info)
         connect(review, &QPushButton::clicked, this, [this, id] { askToApprove(id); });
         buttons->addWidget(review);
     }
-    QWidget *details = makeDetails(info);
+    QWidget *details = makeDetails(info, card);
     auto *more = new QPushButton(tr("Details"));
     more->setCheckable(true);
     more->setAccessibleName(tr("Details of %1").arg(broken ? id : info.manifest.name));
@@ -405,7 +450,7 @@ QWidget *ExtensionsPage::makeCard(const ExtensionManager::Info &info)
     return card.frame;
 }
 
-QWidget *ExtensionsPage::makeDetails(const ExtensionManager::Info &info)
+QWidget *ExtensionsPage::makeDetails(const ExtensionManager::Info &info, Card &card)
 {
     const QString id = info.id;
     auto *details = new QWidget;
@@ -415,7 +460,7 @@ QWidget *ExtensionsPage::makeDetails(const ExtensionManager::Info &info)
     column->setSpacing(kSpacing);
     for (const ExtensionSetting &setting : info.manifest.settings)
         column->addWidget(makeSetting(id, setting, info.settings.value(setting.key)));
-    if (info.state != ExtensionManager::State::Broken) {
+    if (info.state != ExtensionManager::State::Broken && info.themes.isEmpty()) {
         const bool approved = info.state != ExtensionManager::State::NotApproved;
         column->addWidget(plainLabel(approved ? tr("Allowed:") : tr("Wants to:"), "caption"));
         const ExtensionPermissions permissions = approved ? info.allowed : info.manifest.permissions;
@@ -444,11 +489,39 @@ QWidget *ExtensionsPage::makeDetails(const ExtensionManager::Info &info)
             tell(tr("Open log"), tr("There is no log yet."), tr("It is created when the extension starts."));
     });
     buttons->addWidget(log);
+    const QString order = tr("Where two extensions move the same part of the avatar, the one higher in the list wins.");
+    card.up = new QPushButton(tr("Move up"));
+    card.up->setToolTip(order);
+    connect(card.up, &QPushButton::clicked, this, [this, id] { move(id, ExtensionManager::Direction::Up); });
+    buttons->addWidget(card.up);
+    card.down = new QPushButton(tr("Move down"));
+    card.down->setToolTip(order);
+    connect(card.down, &QPushButton::clicked, this, [this, id] { move(id, ExtensionManager::Direction::Down); });
+    buttons->addWidget(card.down);
+    if (!info.themes.isEmpty()) { // neither prints nor moves anything
+        for (QPushButton *button : {log, card.up, card.down})
+            button->hide();
+    }
     auto *remove = new QPushButton(info.developer ? tr("Unload") : tr("Remove…"));
     connect(remove, &QPushButton::clicked, this, [this, id] { askToRemove(id); });
     buttons->addWidget(remove);
     column->addLayout(buttons);
     return details;
+}
+
+void ExtensionsPage::move(const QString &id, ExtensionManager::Direction direction)
+{
+    m_manager.move(id, direction); // builds the cards anew
+    const auto card = m_cards.constFind(id);
+    if (card == m_cards.constEnd())
+        return;
+    // The keyboard stays on the button that was pressed, or on the other one at the end of the list.
+    QPushButton *pressed = direction == ExtensionManager::Direction::Up ? card->up : card->down;
+    QPushButton *other = direction == ExtensionManager::Direction::Up ? card->down : card->up;
+    (pressed->isEnabled() ? pressed : other)->setFocus(Qt::OtherFocusReason);
+    const QStringList ids = m_manager.ids();
+    const QString name = m_manager.find(id)->manifest.name;
+    Accessibility::announce(this, tr("%1 is now number %2 of %3.").arg(name.isEmpty() ? id : name).arg(ids.indexOf(id) + 1).arg(ids.size()));
 }
 
 QWidget *ExtensionsPage::makeSetting(const QString &id, const ExtensionSetting &setting, const QJsonValue &value)
@@ -539,6 +612,8 @@ QString ExtensionsPage::statusText(const ExtensionManager::Info &info)
     const QString warning = QStringLiteral("⚠ ");
     if (info.connected && !info.report.isEmpty())
         return (info.level == ExtensionStatus::Ok ? on : warning) + info.report;
+    if (!info.themes.isEmpty() && info.state != State::NotApproved)
+        return on + tr("Themes: %1. Choose one in the store or under Appearance.").arg(info.themes.size());
     const QString because = info.problem.isEmpty() ? QString() : QStringLiteral(" (") + info.problem + QLatin1Char(')');
     switch (info.state) {
     case State::Broken:

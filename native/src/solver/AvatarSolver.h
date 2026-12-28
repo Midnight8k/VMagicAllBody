@@ -131,6 +131,10 @@ public:
     float gateWeight(GatePart part) const { return m_gates[static_cast<size_t>(part)].weight(); }
     // 0 = standing, 1 = seated; eases between the two when the body mode changes.
     float seatedAmount() const { return m_seated; }
+    // How far the head has moved from its resting place (metres, avatar axes): where it is, not how it is
+    // turned. Measured like the lean, from the face's place and size in the image, against the average of the
+    // first second. The avatar does not use it; extensions can. Empty without a face, or while measuring.
+    std::optional<QVector3D> headOffset() const { return m_headOffset; }
     // Final expressions: tracked (and voice) values with the idle layer (auto blinks, gaze) on top.
     const Expressions &expressions() const { return m_exprOut; }
     // Idle animation (all off by default). Applied in tick() after the tracked pose, never fed back
@@ -180,6 +184,7 @@ private:
     void solveHands(const TrackingFrame *frame, const QVector3D *m, const float *vis, const SolverOptions &options, float dt);
     void solveLegs(const QVector3D *m, const float *vis, const SolverOptions &options, float dt);
     void solveHead(const TrackingFrame *frame, const SolverOptions &options, float dt);
+    void solveHeadOffset(const TrackingFrame &frame, const QQuaternion &headRotation, const SolverOptions &options);
     // Happy, sad and the mouth shapes from the blendshape model's scores (overrides the mesh-geometry
     // estimates in `e`, which stay as the fallback when the model is not available).
     void solveBlendshapes(const std::array<float, kFaceBlendshapeCount> &scores, const SolverOptions &options, Expressions &e);
@@ -237,6 +242,12 @@ private:
     static constexpr float kLeanFollowPerSecond = 6.0f;
     SettledValue m_leanDegrees{kLeanHoldDegrees, kLeanSettledDegrees, kLeanFollowPerSecond};
     QQuaternion m_leanQ;
+    static constexpr int kHeadRefFrames = 30;
+    std::optional<QVector3D> m_headRef = std::nullopt; // the head's resting place, from the camera
+    QVector3D m_headRefSum;
+    int m_headRefFrames = 0;
+    std::array<OneEuro, 3> m_headOffsetFilter{};
+    std::optional<QVector3D> m_headOffset = std::nullopt;
     // Eyebrows, per subject side (0 = right, 1 = left): resting height (eyebrow above the eye-corner line,
     // over the eye spacing), averaged over the first second of face tracking and then followed slowly;
     // and the filtered deviation from it, held while the eyes are closed.

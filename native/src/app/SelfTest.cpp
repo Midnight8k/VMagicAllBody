@@ -1,9 +1,11 @@
 #include "app/SelfTest.h"
 
 #include "app/Language.h"
+#include "app/Theme.h"
 
 #include "avatar/AvatarRenderer.h"
 #include "avatar/VrmAvatar.h"
+#include "extensions/ExtensionPackage.h"
 #include "audio/MicrophoneInput.h"
 #include "audio/VoiceAnalyzer.h"
 #include "solver/AvatarSolver.h"
@@ -12,6 +14,8 @@
 
 #include <QAudioDevice>
 #include <QCamera>
+#include <QCoreApplication>
+#include <QFont>
 #include <QFile>
 #include <QElapsedTimer>
 #include <QOffscreenSurface>
@@ -34,6 +38,7 @@
 #include <QJsonObject>
 #include <QtEndian>
 
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -903,6 +908,44 @@ int runSolverSelfTest(QTextStream &out)
               QStringLiteral("head turned %1 deg, resting arm turned %2 deg; switched off %3 deg, full body %4 deg")
                   .arg(forward.headMove, 0, 'f', 2).arg(lap.armMove, 0, 'f', 2).arg(off.chest - upright.chest, 0, 'f', 2)
                   .arg(full.chest - lean(1.0f, still, BodyMode::FullBody, true, true).chest, 0, 'f', 2));
+    }
+
+    // 10d. The head's place (for extensions): follows a head that moves, not one that turns, nods or tilts.
+    {
+        auto offset = [&](QVector3D moved, QQuaternion turn, bool mirror) { // moved: metres, camera view, + = right / up
+            auto h = std::make_unique<Harness>();
+            SolverOptions o;
+            o.mirror = mirror;
+            o.bodyMode = BodyMode::Seated;
+            auto run = [&](QVector3D by, QQuaternion q) {
+                TrackingFrame f = buildFrame(rest, QQuaternion(), FrameOptions{0.1f, 0.0f, 1.0f});
+                // A head turns about its joint with the neck, below and behind the eyes; buildFace turns it about the eyes.
+                const QVector3D neck(0.0f, -0.06f, -0.09f), eyes = by + neck - q.rotatedVector(neck);
+                const float scale = 1.0f / (1.0f - eyes.z()); // seen from a metre away
+                f.face = buildFace(q, scale);
+                for (QVector3D &p : f.face->points)
+                    p += QVector3D(eyes.x(), -eyes.y(), 0.0f) * 1000.0f * scale; // buildFace draws 1000 pixels to the metre
+                for (int i = 0; i < 60; ++i)
+                    h->solver.solve(&f, 1.0f / 30.0f, o);
+            };
+            run({}, QQuaternion());
+            run(moved, turn);
+            const std::optional<QVector3D> result = h->solver.headOffset();
+            for (int i = 0; i < 30; ++i)
+                h->solver.solve(nullptr, 1.0f / 30.0f, o);
+            return h->solver.headOffset() ? QVector3D(9, 9, 9) : result.value_or(QVector3D(9, 9, 9)); // gone with the face
+        };
+        const QQuaternion still;
+        const QVector3D moved = offset({0.06f, 0.03f, 0.0f}, still, false), mirrored = offset({0.06f, 0.03f, 0.0f}, still, true);
+        float turning = 0.0f;
+        for (const QVector3D &axis : {QVector3D(0, 1, 0), QVector3D(1, 0, 0), QVector3D(0, 0, 1)})
+            turning = std::max(turning, offset({}, QQuaternion::fromAxisAndAngle(axis, 20.0f), false).length());
+        check(QStringLiteral("head place: follows the head sideways and up, hardly its turning, and is gone without a face"),
+              (moved - QVector3D(0.06f, 0.03f, 0.0f)).length() < 0.003f && (mirrored - QVector3D(-0.06f, 0.03f, 0.0f)).length() < 0.003f
+                  && turning < 0.005f,
+              QStringLiteral("moved 6 and 3 cm: %1, %2 cm (mirrored %3); turned 20 deg: %4 cm")
+                  .arg(moved.x() * 100.0f, 0, 'f', 1).arg(moved.y() * 100.0f, 0, 'f', 1).arg(mirrored.x() * 100.0f, 0, 'f', 1)
+                  .arg(turning * 100.0f, 0, 'f', 1));
     }
 
     // 11. Seated, hand raised close to the camera: the pose is unsure of the wrist (visibility 0.3) but the
@@ -1917,6 +1960,8 @@ int runSolverSelfTest(QTextStream &out)
                             && resolveUiLanguage(QStringLiteral("es-MX")) == QLatin1String("es")
                             && resolveUiLanguage(QStringLiteral("fr_CA")) == QLatin1String("fr")
                             && resolveUiLanguage(QStringLiteral("ja-JP")) == QLatin1String("ja")
+                            && resolveUiLanguage(QStringLiteral("zh-Hans-CN")) == QLatin1String("zh_CN")
+                            && resolveUiLanguage(QStringLiteral("zh_TW")) == QLatin1String("zh_CN")
                             && resolveUiLanguage(QStringLiteral("en-GB")) == QLatin1String("en");
         QStringList loaded;
         bool allLoad = true;
@@ -2305,6 +2350,36 @@ int runRenderTest(const QString &vrmPath, const QString &outPath, const QString 
         << loadMs << " ms -> " << outPath << "\n";
     out.flush();
     return result;
+}
+
+int runExtensionCheck(const QString &path, QTextStream &out)
+{
+    QString error;
+    const auto package = ExtensionPackage::open(path, QStringLiteral("en"),
+                                                QVersionNumber::fromString(QCoreApplication::applicationVersion()), &error);
+    const QTemporaryDir folder;
+    if (!package || !package->unpack(folder.filePath(QStringLiteral("extension")), std::atomic_bool(false), &error)) {
+        out << "not a valid extension: " << error << "\n";
+        return 1;
+    }
+    const ExtensionManifest &manifest = package->manifest();
+    QStringList permissions;
+    for (ExtensionPermission permission : allPermissions()) {
+        if (manifest.permissions.testFlag(permission))
+            permissions.append(permissionName(permission));
+    }
+    for (const ThemeLook &look : package->themes()) {
+        const QString family = Theme::fontOf(look).family();
+        if (!look.fontFamily.isEmpty() && family != look.fontFamily) {
+            out << "not a valid extension: " << look.key << ": there is no font called \"" << look.fontFamily << "\"\n";
+            return 1;
+        }
+    }
+    out << "valid extension: " << manifest.id << ' ' << manifest.version.toString() << " (" << manifest.name << ") by " << manifest.author
+        << "\npermissions: " << (permissions.isEmpty() ? QStringLiteral("none") : permissions.join(QStringLiteral(", "))) << "\n";
+    if (!package->themes().isEmpty())
+        out << "themes: " << package->themes().size() << "\n";
+    return 0;
 }
 
 int runCameraProbe(QTextStream &out)
