@@ -1,6 +1,6 @@
-# Making extensions
+# Making extensions for VMagic All Body
 
-An extension is a separate program that works with VMagic All Body, or a set of [themes](THEMES.md), which need no program. A program can read the avatar's pose, move the avatar, and use some of the app's controls. It can be written in any language that can open a WebSocket.
+An extension is a separate program that works with [VMagic All Body](../../README.md), the webcam motion capture app for VRM avatars, or a set of [themes](THEMES.md), which need no program. A program can read the avatar's pose, move the avatar, and use some of the app's controls. It can be written in any language that can open a WebSocket.
 
 - **[THEMES.md](THEMES.md):** making themes. The rest of this page is about programs.
 - **[PROTOCOL.md](PROTOCOL.md):** every message, bone name and limit.

@@ -1,4 +1,4 @@
-# Extension protocol, version 1
+# VMagic All Body extension protocol, version 1
 
 How an extension talks to VMagic All Body. The [guide](README.md) explains how to make one; this is the reference.
 

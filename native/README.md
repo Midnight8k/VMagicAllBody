@@ -1,6 +1,6 @@
-# VMagic All Body: native app
+# VMagic All Body: user guide and technical reference
 
-A C++20 / Qt 6 desktop app that tracks your full body, hands and face from a webcam and animates your **VRM avatar** in its own window. It can also stream the pose over the **VMC Protocol**, so VSeeFace, Warudo, VNyan or VMagicMirror can use it too.
+The guide to the Windows app for VTubers that tracks your full body, hands and face from a webcam and animates your **VRM avatar** in its own window. It is written in C++20 with Qt 6. It can also stream the pose over the **VMC Protocol**, so VSeeFace, Warudo, VNyan or VMagicMirror can use it too.
 
 ## Layout and look
 

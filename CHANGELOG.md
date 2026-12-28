@@ -1,6 +1,6 @@
 # Changelog
 
-What is new in each version of VMagic All Body, newest first.
+What is new in each version of [VMagic All Body](README.md), the full-body webcam tracking app for VTubers, newest first.
 
 ## 0.3.0 (28 December 2026)
 

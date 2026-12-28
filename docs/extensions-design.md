@@ -1,4 +1,4 @@
-# Extensions: design
+# VMagic All Body extensions: design
 
 **Status:** all three steps of the [build plan](#10-build-plan) are built (26 December 2026), and so are [themes and the store](#13-themes-and-the-store) (27 December 2026). They were first released in version 0.3.0 (28 December 2026). The design was written against version 0.2.0. Authors should start with [the guide](../native/extensions/README.md) and [the protocol reference](../native/extensions/PROTOCOL.md).
 

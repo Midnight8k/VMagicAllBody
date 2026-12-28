@@ -1,11 +1,11 @@
-# VMagic All Body
+# VMagic All Body: full-body webcam tracking for VTubers
 
-**Full-body webcam motion capture for VRM avatars on Windows.** One ordinary webcam tracks your body, arms, legs, hands, fingers, face, eyes and eyebrows. The app animates your VRM avatar live and can stream the pose to VSeeFace, Warudo, VNyan or VMagicMirror over the VMC Protocol.
+**VMagic All Body is a free Windows app for VTubers that does full-body motion capture with one ordinary webcam.** It tracks your body, arms, legs, hands, fingers, face, eyes and eyebrows, and animates your VRM avatar live. You don't need a VR headset, trackers or a mocap suit. Show the avatar in OBS, or stream the pose to VSeeFace, Warudo, VNyan or VMagicMirror over the VMC Protocol.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/modern_ui_dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/modern_ui_light.png">
-  <img alt="The VMagic All Body main window: command bar, avatar viewport, tracking status chips and the Tracking settings page" src="docs/screenshots/modern_ui_dark.png">
+  <img alt="VMagic All Body, a webcam motion capture app for VTubers, with a VRM avatar in Seated mode and the body, hand and face tracking settings" src="docs/screenshots/modern_ui_dark.png">
 </picture>
 
 ![Version](https://img.shields.io/badge/version-0.3.0-2ea043)
@@ -20,8 +20,8 @@
 
 ## Contents
 
-- [Highlights](#highlights)
-- [Install](#install)
+- [Features](#features)
+- [Download and install](#download-and-install)
 - [Using it](#using-it)
 - [Build from source](#build-from-source)
 - [Repository layout](#repository-layout)
@@ -29,12 +29,13 @@
 - [Integrations](#integrations)
 - [Command-line options](#command-line-options)
 - [Testing and verification](#testing-and-verification)
+- [Questions and answers](#questions-and-answers)
 - [Known limits](#known-limits)
 - [Documentation](#documentation)
 - [Third-party components](#third-party-components)
 - [License](#license)
 
-## Highlights
+## Features
 
 | | |
 |---|---|
@@ -58,7 +59,7 @@
   <br><em>Seated mode frames the torso, the way a desk webcam sees you.</em>
 </p>
 
-## Install
+## Download and install
 
 1. Download **VMagicAllBody-&lt;version&gt;-setup.exe** from the [latest release](https://github.com/Midnight8k/VMagicAllBody/releases/latest) and run it. It needs no administrator.
 2. Windows may show **"Windows protected your PC"**, because the app is new and not code-signed. If you trust the download, choose **More info**, then **Run anyway**. The release page gives the installer's SHA-256, so you can check the file first.
@@ -335,6 +336,32 @@ Measured results:
 - On the jitter benchmark, wrist flicks went from 29 per minute to 0. Lag on a fast arm swing went from 16.7° to 18.1°.
 
 The details are in [native/README.md: Verification](native/README.md#verification).
+
+## Questions and answers
+
+**Can I do full-body tracking with only a webcam?**
+Yes. In Full body mode one webcam tracks your arms, legs, hands and face, as long as all of you is in the picture. One camera judges depth roughly, so it is less exact than a mocap suit or VR trackers.
+
+**Can I use it sitting at a desk?**
+Yes. Seated mode is made for a webcam that sees you from the chest up. It tracks your head, face, shoulders, arms and hands.
+
+**Which avatars work?**
+VRM 0.x and VRM 1.0 files (`.vrm`), such as those exported from VRoid Studio. Live2D models don't work.
+
+**Does it work with OBS?**
+Yes, with a transparent background or a chroma key. See [OBS](#obs).
+
+**Does it work with VSeeFace, Warudo, VNyan and VMagicMirror?**
+Yes, over the [VMC Protocol](#vmc-protocol-vseeface-warudo-vnyan-vmagicmirror).
+
+**Do I need a graphics card?**
+A DirectX 12 graphics card is recommended. Without one, tracking runs on the processor, more slowly.
+
+**Is my camera picture sent anywhere?**
+No. Tracking runs on your PC, and the app doesn't send the picture or your voice anywhere.
+
+**Is there a Mac or Linux version?**
+No, only Windows 10 and 11.
 
 ## Known limits
 

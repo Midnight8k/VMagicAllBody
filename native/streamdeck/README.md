@@ -1,4 +1,4 @@
-# Stream Deck integration
+# Stream Deck plugin for VMagic All Body
 
 The VMagic All Body Stream Deck plugin puts the app's most-used controls on physical keys. It switches between **Full body** and **Seated**, starts and stops **hand tracking**, and **calibrates**. It works while another window, such as OBS or a game, has the focus. The keys light up to show the app's current state, so the Stream Deck doubles as a status display.
 

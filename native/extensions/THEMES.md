@@ -1,4 +1,4 @@
-# Making themes
+# Making themes for VMagic All Body
 
 A theme changes how the whole app looks: colours, fonts, the way buttons and cards are drawn, and the picture behind them. It is made of text files and fonts, with no program in it, so a theme cannot run anything on the user's PC.
 
