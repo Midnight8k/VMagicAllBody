@@ -353,7 +353,7 @@ What goes into the folder:
 **Check the package:** `tests\check_package.ps1` runs the packaged exe with only Windows on PATH. It checks the solver self-test, GPU inference (face expression scores included), avatar rendering, checking extension packages, the store, microphones, the main window opening and closing, the Stream Deck control channel answering while it runs, and the plugin file. It also checks that no terminal opens, that a second start hands over to the first, that the log and a crash report are written, and that the license texts are there. Close the app before running it.
 
 **Making a release:**
-1. Raise `VERSION` in `CMakeLists.txt`. The exe, the About section, the log, the zip and the installer all take it from there.
+1. Raise `VERSION` in `CMakeLists.txt` and the badge in the root README, and update `CHANGELOG.md`. The exe, the About section, the log, the zip and the installer all take it from there.
 2. Run `tools\coverage.ps1`. Then close the app and run `tools\package.ps1` and `tests\check_package.ps1`.
 3. Share the setup file, and keep the `.pdb`.
 

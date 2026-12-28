@@ -8,17 +8,17 @@
   <img alt="The VMagic All Body main window: command bar, avatar viewport, tracking status chips and the Tracking settings page" src="docs/screenshots/modern_ui_dark.png">
 </picture>
 
-![Version](https://img.shields.io/badge/version-0.1.0-2ea043)
+![Version](https://img.shields.io/badge/version-0.3.0-2ea043)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0078d4)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599c)
 ![Qt](https://img.shields.io/badge/Qt-6.10-41cd52)
 ![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-DirectML-7f52ff)
 
+**[Download for Windows](https://github.com/Midnight8k/VMagicAllBody/releases/latest)** · [What is new](CHANGELOG.md)
+
 ---
 
 ## Contents
-
-**[Download for Windows](https://github.com/Midnight8k/VMagicAllBody/releases/latest)** · [What is new](CHANGELOG.md)
 
 - [Highlights](#highlights)
 - [Repository layout](#repository-layout)
