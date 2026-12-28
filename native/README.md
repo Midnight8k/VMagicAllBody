@@ -14,12 +14,13 @@ The window follows **Fluent 2**, the Windows 11 design language, built on Qt Wid
   - **Pop out avatar**.
   - **Appearance**: theme, contrast, font and text size (also **Ctrl+,**).
   - **Store**: themes that come with the app.
+  - **Language**: the button with the globe.
 - **Viewport:** the avatar, in a rounded card.
 - **Status strip:**
   - One chip per tracked body part: ● tracking, ○ not tracking.
   - Fps and inference timings.
   - Errors in a red bar with a ⚠ icon.
-- **Settings** (right), split into pages: **Avatar · Camera · Tracking · Voice · Output**. The app reopens on the last page you used.
+- **Settings** (right), split into pages: **Avatar · Camera · Tracking · Voice · Output · Extensions**. The app reopens on the last page you used.
 
 **Look:**
 - **Appearance** opens a small window. Every choice there applies to the whole app at once and is remembered; **Reset** goes back to the standard theme and your Windows settings.
@@ -255,10 +256,10 @@ The app icon lives in `resources/`:
 
 To change the icon, regenerate these files from a new square image.
 
-Prerequisites (already installed on this machine):
-- Visual Studio Build Tools (MSVC)
-- CMake ≥ 3.21
-- Qt 6.10 for MSVC 64-bit, at `C:\Qt\6.10.3\msvc2022_64`, with the Multimedia module (override the path with `QT_DIR`)
+Prerequisites:
+- Visual Studio Build Tools 2022 or newer (MSVC, C++ desktop workload)
+- CMake 3.21 or newer, and Ninja
+- Qt 6.10 for MSVC 64-bit, at `C:\Qt\6.10.3\msvc2022_64`, with the Multimedia and WebSockets modules (override the path with `QT_DIR`)
 
 One-time setup:
 
@@ -355,7 +356,10 @@ What goes into the folder:
 **Making a release:**
 1. Raise `VERSION` in `CMakeLists.txt` and the badge in the root README, and update `CHANGELOG.md`. The exe, the About section, the log, the zip and the installer all take it from there.
 2. Run `tools\coverage.ps1`. Then close the app and run `tools\package.ps1` and `tests\check_package.ps1`.
-3. Share the setup file, and keep the `.pdb`.
+3. Commit, and push to `main`.
+4. On GitHub, draft a release with the tag `v<version>` on `main`. Attach the setup file, and give its SHA-256 (`Get-FileHash`) in the notes.
+5. Publish it, then download the setup file and compare its SHA-256. The README's download link always leads to the latest release.
+6. Keep the `.pdb`, and don't share it.
 
 The files aren't code-signed yet, so Windows SmartScreen warns the first people who download the installer.
 
@@ -497,8 +501,8 @@ The poses are:
     - raise and frown against the resting height
     - still through head turns, blinks and an open mouth
     - no twitching from landmark noise, over 12 different noise sequences
-  - languages: Windows language names map onto the supported languages, and every translation is compiled in, loads and translates (Qt's dialogs too)
     - each side, mirroring, strength and the switch
+  - languages: Windows language names map onto the supported languages, and every translation is compiled in, loads and translates (Qt's dialogs too)
 - **Stream Deck:** with the app running, `node tests/check_remote_control.mjs` checks the control channel. That covers commands, state updates to every client, errors, and refusing website origins. `node tests/check_streamdeck_plugin.mjs` runs the plugin's own code against a fake Stream Deck and the app: key states, presses, and calibrate. Add `offline` with the app closed to check the alerts. Both leave the app's settings as they found them and need Node.js 22 or newer.
 - **Extensions:** `node tests/check_extensions.mjs` acts as an extension's program against the running app: refused web pages and tokens, permissions, 60 and 10 poses a second, and commands. The top of the file says how to connect it.
 - **Pipeline vs Google reference:** `tests/compare_reference.py tests/data/<image>` compares this pipeline's landmarks with the official MediaPipe Tasks output.

@@ -1,6 +1,6 @@
 # Extensions: design
 
-**Status:** all three steps of the [build plan](#10-build-plan) are built (26 December 2026), and so are [themes and the store](#13-themes-and-the-store) (27 December 2026). Written against version 0.2.0. Authors should start with [the guide](../native/extensions/README.md) and [the protocol reference](../native/extensions/PROTOCOL.md).
+**Status:** all three steps of the [build plan](#10-build-plan) are built (26 December 2026), and so are [themes and the store](#13-themes-and-the-store) (27 December 2026). They were first released in version 0.3.0 (28 December 2026). The design was written against version 0.2.0. Authors should start with [the guide](../native/extensions/README.md) and [the protocol reference](../native/extensions/PROTOCOL.md).
 
 An extension is a separate program that VMagic All Body installs, starts and stops. It talks to the app over a local WebSocket: it can read the avatar's pose, change it, and use a few of the app's controls.
 
@@ -377,7 +377,7 @@ The new text also needs translating into the five other languages.
 |---|---|
 | A malicious extension harms a user and the app's name | A plain warning, mandatory approval, and a store that offers only what comes with the app. Code-signing the app would help users tell it apart |
 | Antivirus flags bundled Python programs, which is common | Tell authors; make the examples easy to build from source |
-| The protocol becomes hard to change | Keep version 1 small, as here, and call it a preview until step 3 ships |
+| The protocol becomes hard to change | Keep version 1 small, as here, and call it a preview for now, also after its first release in 0.3.0 |
 
 ## 12. License
 

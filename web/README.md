@@ -1,5 +1,7 @@
 # VMagic All Body: web prototype
 
+The original prototype. The [desktop app](../native/README.md) has replaced it and is where the work goes on; this one is kept for reference.
+
 Full-body webcam tracking for VRM avatars in the browser. It tracks body, arms, legs, hands and fingers, plus head and facial expressions.
 
 ## Run
@@ -36,8 +38,8 @@ Everything loads from CDNs, so there is no build step.
 - forearm forward, arms overhead, knee bend and finger curl
 - grounding keeps the feet on the floor
 
-## Known limits / next steps
+## Known limits
 - One person only. Depth from a single camera is noisy, especially forearms pointing at the camera.
 - MediaPipe's left/right blendshape naming is not verified against a real face. Blinks are linked when similar, which hides most of this.
 - No eye gaze from blendshapes yet. The eyes look at the camera.
-- Next steps: VMC Protocol output (needs a small local bridge, since browsers can't send UDP), forearm twist distribution, and the Unity port.
+- No VMC Protocol output, since browsers can't send UDP. The desktop app has it.

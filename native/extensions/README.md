@@ -9,7 +9,7 @@ An extension is a separate program that works with VMagic All Body, or a set of 
 - **[manifest.schema.json](manifest.schema.json):** checks your `manifest.json` while you type, in editors such as VS Code.
 - **[pack_extension.ps1](pack_extension.ps1):** makes the file that users install.
 
-> **Preview:** version 1 of the protocol may still change until the first release of the app that includes extensions.
+> **Preview:** extensions first shipped in version 0.3.0 of the app. The protocol is still a preview, so a later version may change it.
 
 ## Try an example
 
