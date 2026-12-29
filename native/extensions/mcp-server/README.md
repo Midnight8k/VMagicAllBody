@@ -2,6 +2,8 @@
 
 Lets Claude, Codex and other AI assistants use [VMagic All Body](../../../README.md) for you, over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). You can then ask for things like "make my avatar wave", "why is my left hand not tracked?" or "set everything up for sitting at my desk".
 
+**It works beside an MCP server for OBS,** so one assistant can run your avatar and your scenes together. See [Together with OBS](#together-with-obs).
+
 It is an extension: it comes with the app's store, and nothing is running or listening until you install it.
 
 ## Set it up
@@ -35,9 +37,20 @@ The app has to be running, with the extension on. If it isn't, the assistant is 
 | `show_window` | Open a window of the app for you, such as the store |
 | `reset` | The view, the appearance, or your personal vowels |
 
+## Together with OBS
+
+An assistant can use several MCP servers at once. Add one for OBS beside this one, and a single request can cover both apps: "pop out my avatar, switch to my Just Chatting scene and start recording".
+
+- **This server** handles the avatar's side: `set_avatar_window` pops the avatar out and gives it a size, which is also the resolution that OBS captures. `play_animation` moves it, and `take_picture` checks how it looks.
+- **The OBS server** handles scenes, sources, recording and streaming. It is a separate project, which connects to the WebSocket server that is part of OBS 28 and later.
+
+[The main README](../../../README.md#ai-control-with-obs) has the steps, examples of OBS servers, and what to look out for.
+
 ## What it can't do
 
-- **See you.** Pictures show only the avatar or the skeleton, never the camera image.
+- **Control OBS.** That takes an MCP server for OBS.
+
+- **See you.** Pictures show only the avatar or the skeleton, never the camera image. An OBS server may show the assistant your scenes, camera included.
 - **Install or allow extensions.** The app still asks you.
 - **Change itself,** or make its own key.
 - **Open files from the network.** Only paths on this PC are accepted.

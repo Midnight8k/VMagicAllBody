@@ -16,6 +16,13 @@
 
 **[Download for Windows](https://github.com/Midnight8k/VMagicAllBody/releases/latest)** · [What is new](CHANGELOG.md)
 
+> ### 🤖 Let an AI run your avatar and OBS together
+> VMagic All Body has its own **MCP server**, so Claude, Codex and other AI assistants can use the whole app for you. Give the same assistant an MCP server for OBS as well, and one request covers both:
+>
+> *"Pop out my avatar, switch OBS to my Just Chatting scene, start recording and make the avatar wave."*
+>
+> **[Set it up](#ai-control-with-obs)** · From version 0.4.0, not released yet
+
 ---
 
 ## Contents
@@ -50,7 +57,7 @@
 | **Desktop mascot** | **Pop out avatar** puts the avatar in a borderless, see-through, click-through window that OBS can capture with transparency. |
 | **Stream Deck** | A bundled plugin switches modes, toggles hand tracking and calibrates, even while OBS or a game has the focus. |
 | **Extensions (early)** | Separate programs that read the live pose, move the avatar and use the app's controls, installed from one file after you approve what they may do. [Make your own](native/extensions/README.md). |
-| **AI control (MCP)** | From version 0.4.0, not released yet: an extension in the store lets Claude, Codex and other AI assistants use the whole app for you: settings, camera, avatar, poses and animations. Generate a key and follow the instructions in the app. [How it works](native/extensions/mcp-server/README.md). |
+| **AI control (MCP)** | From version 0.4.0, not released yet: an extension in the store lets Claude, Codex and other AI assistants use the whole app for you: settings, camera, avatar, poses and animations. With an MCP server for OBS beside it, one assistant [runs your avatar and OBS together](#ai-control-with-obs). Generate a key and follow the instructions in the app. [How it works](native/extensions/mcp-server/README.md). |
 | **Themes** | A built-in store with four themes: Frutiger Aero, Handwritten, Windows 11 and OpenDyslexic. Each has a light and a dark version that is checked for contrast. [Make your own](native/extensions/THEMES.md). |
 | **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, and six languages: English, Português (Brasil), Español, Français, 日本語 and 简体中文. |
 | **Accessible** | Any installed font, text up to 200%, a high-contrast look (or your Windows contrast theme), full keyboard access, and names and announcements for screen readers. |
@@ -252,6 +259,33 @@ To capture the popped-out avatar with transparency, add a **Window Capture** sou
 
 If you need BitBlt, right-click the avatar and choose **Background → Solid colour (for OBS capture)**, then add a **Chroma Key** filter in OBS.
 
+### AI control, with OBS
+
+An AI assistant can use several MCP servers at once. With one for VMagic All Body and one for OBS, it can prepare and run your stream across both apps from a single request.
+
+| MCP server | What the assistant can do with it | Where it comes from |
+|---|---|---|
+| **AI control** | Settings, camera, calibration, avatar, poses, animations, and the pop-out window that OBS captures | The app's **Store** |
+| **One for OBS** | Scenes, sources, recording and streaming, depending on the server | Made by others, for example [royshil/obs-mcp](https://github.com/royshil/obs-mcp) or [xDarkzx/OBS_MCP](https://github.com/xDarkzx/OBS_MCP) |
+
+**Set it up:**
+1. In VMagic All Body, install **AI control** from the **Store**. Press **Generate key** under **Extensions → Details** and follow the steps for your assistant.
+2. In OBS 28 or later, turn on the WebSocket server in the **Tools** menu and [set a password](https://obsproject.com/kb/remote-control-guide).
+3. Add an MCP server for OBS to the same assistant, as its own instructions say, with that password.
+4. Capture the avatar once, as described under [OBS](#obs).
+5. Keep both apps open, and start a new session in the assistant.
+
+**Then ask, for example:**
+- "Get me ready to stream: seated mode, avatar popped out at 800 × 800, and OBS on my starting scene."
+- "Switch to my Be Right Back scene and let the avatar wave goodbye."
+- "Start recording, play a short dance, then stop recording."
+
+**Good to know:**
+- **VMagic All Body does not control OBS itself.** The servers for OBS are separate projects that we haven't tested. Look at what one can do before you install it.
+- **An OBS server may go live or show the assistant your scenes,** your camera included. AI control never shows it the camera image, but that doesn't cover other servers. Have your assistant ask before it uses such tools.
+
+[How AI control works](native/extensions/mcp-server/README.md)
+
 ### Stream Deck
 
 A bundled Stream Deck plugin controls the app from physical keys, even while OBS or a game has the focus. Double-click `StreamDeck\VMagicAllBody.streamDeckPlugin` in the app's folder (`%LOCALAPPDATA%\Programs\VMagicAllBody` if you used the installer) to install it. Stream Deck then shows a **VMagic All Body** category with seven keys:
@@ -352,6 +386,9 @@ VRM 0.x and VRM 1.0 files (`.vrm`), such as those exported from VRoid Studio. Li
 **Does it work with OBS?**
 Yes, with a transparent background or a chroma key. See [OBS](#obs).
 
+**Can an AI control my avatar and OBS?**
+Yes, from version 0.4.0. AI control lets Claude, Codex and other assistants use VMagic All Body, and a separate MCP server lets the same assistant use OBS. See [AI control, with OBS](#ai-control-with-obs).
+
 **Does it work with VSeeFace, Warudo, VNyan and VMagicMirror?**
 Yes, over the [VMC Protocol](#vmc-protocol-vseeface-warudo-vnyan-vmagicmirror).
 
@@ -381,7 +418,7 @@ No, only Windows 10 and 11.
 | [native/extensions/README.md](native/extensions/README.md) | Making extensions: examples, the manifest and packing |
 | [native/extensions/PROTOCOL.md](native/extensions/PROTOCOL.md) | The extension protocol: every message, bone name and limit |
 | [native/extensions/THEMES.md](native/extensions/THEMES.md) | Making themes |
-| [native/extensions/mcp-server/README.md](native/extensions/mcp-server/README.md) | AI control: the MCP server for Claude, Codex and others |
+| [native/extensions/mcp-server/README.md](native/extensions/mcp-server/README.md) | AI control: the MCP server for Claude, Codex and others, also together with OBS |
 | [docs/extensions-design.md](docs/extensions-design.md) | How extensions, themes and the store are designed, and why |
 | [native/streamdeck/README.md](native/streamdeck/README.md) | The Stream Deck plugin: install, keys, protocol, architecture, development and tests |
 | [web/README.md](web/README.md) | The browser prototype and its solver |

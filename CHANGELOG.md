@@ -5,7 +5,7 @@ What is new in each version of [VMagic All Body](README.md), the full-body webca
 ## 0.4.0 (not released yet)
 
 ### New
-- **AI control:** an extension in the store that lets Claude, Codex and other AI assistants use the app for you, over the Model Context Protocol (MCP). It generates a key and shows how to set up Claude Code (with or without its command line), Claude Desktop and Codex. Assistants never see your camera image.
+- **AI control:** an extension in the store that lets Claude, Codex and other AI assistants use the app for you, over the Model Context Protocol (MCP). It generates a key and shows how to set up Claude Code (with or without its command line), Claude Desktop and Codex. It never shows them your camera image. Beside an MCP server for OBS, one assistant can [run your avatar and OBS together](README.md#ai-control-with-obs).
 - **For extension authors:** the permission `app.manage`, with which an extension can use every control of the app, and `guide`, a window with instructions and a hidden key. Extensions that use them need `minAppVersion` 0.4.0.
 
 ## 0.3.0 (28 December 2026)

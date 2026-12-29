@@ -183,7 +183,8 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
 **AI control** is an extension in the store that lets Claude, Codex and other AI assistants use the app for you, over the Model Context Protocol (MCP). They can change every setting, start the camera, open avatars, pose and animate the avatar, and look at pictures of it.
 - **Set it up:** install it from the **Store**, then press **Generate key** under **Extensions → Details**. A window shows how to connect Claude Code (with or without its command line), Claude Desktop, Codex and other programs, with your key filled in by **Copy**. The key stays hidden until you turn on **Show the key**.
 - **Start over:** **Generate key** makes a new key, and the old one stops working at once. **Show setup instructions** shows the current one again.
-- **What stays yours:** assistants never see the camera image, and can't install or allow extensions.
+- **Together with OBS:** add an MCP server for OBS to the same assistant, and it can run your avatar and your scenes in one go. [The steps](../README.md#ai-control-with-obs) are in the main README.
+- **What stays yours:** AI control never shows assistants the camera image, and doesn't let them install or allow extensions.
 - **Where it listens:** on `127.0.0.1:39591`, and only while it is installed and on. The port can be changed. Web pages are always refused.
 - **More:** [extensions/mcp-server/README.md](extensions/mcp-server/README.md) lists the tools and explains how it works.
 - **Source:** `extensions/mcp-server/`, which the build packs into `store/mcp-server.vmabext`. `src/app/MainWindowRequests.cpp` and `AppControl` carry out what it asks for.
@@ -217,6 +218,7 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
   - "Windows 10 (1903 and up)" (Windows Graphics Capture) captures the avatar with its transparency, and keeps capturing when other windows cover it.
 - Untick **Capture Cursor**.
 - The window's size is the capture resolution: **Ctrl+scroll** on the avatar resizes it.
+- An AI assistant can pop out and size the avatar for you, and run OBS too: see [AI control, with OBS](../README.md#ai-control-with-obs).
 
 If you need the BitBlt method, or your OBS shows black around the avatar, use the chroma-key mode instead:
 1. Right-click the avatar and choose **Background → Solid colour (for OBS capture)**. The colour is the one set with **Background…** on the Avatar page; green is the default.
