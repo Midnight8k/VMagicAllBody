@@ -96,7 +96,7 @@ Open a `.vrm` with **Open VRM…** (Avatar page) or drop one on the window; the 
 - **Steadiness:** the eyebrow filter has no speed term. Landmark noise used to look like fast movement and opened the filter for a few frames, which could make one eyebrow twitch.
 - **VMC output** sends the Perfect Sync names. Receivers apply them only if their model has those expressions.
 
-**Idle animation** (Avatar page) keeps the avatar alive the way VMagicMirror does. See `docs/VMagicMirror-idle-animation-RE.md` for how VMagicMirror does it. Each part has its own switch:
+**Idle animation** (Avatar page) keeps the avatar alive the way VMagicMirror does. Each part has its own switch:
 - **Auto-blink when not tracked:**
   - Blinks every 3–12 s, a fifth of them double.
   - Each blink: close 0.05 s, hold 0.04 s, open 0.1 s.

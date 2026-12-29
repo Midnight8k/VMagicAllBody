@@ -33,7 +33,7 @@ struct IdleOutput
     float breath = 0.0f;        // 0 = breathed out (rest) .. 1 = a normal breath in; deep breaths reach about 1.8
 };
 
-// Keeps the avatar alive when tracking is quiet, modelled on VMagicMirror (docs/VMagicMirror-idle-animation-RE.md):
+// Keeps the avatar alive when tracking is quiet, modelled on VMagicMirror:
 // VRMAutoBlink, BehaviorBasedAutoBlinkAdjust, EyeJitter, EyeLookAt (main camera), NonImageBasedMotion
 // (Jitter) and WaitingBodyMotion. Every output is a fallback or a small additive offset; the caller
 // combines it so that tracked values always win. Not thread-safe; deterministic for a given seed.
