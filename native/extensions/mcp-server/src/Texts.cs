@@ -31,6 +31,15 @@ class Texts
     {
         string header = "Authorization: Bearer " + key;
         string claudeCode = "claude mcp add --transport http --scope user " + Name + " " + url + " --header \"" + header + "\"";
+        // Goes after the first { of the settings file, so it ends with a comma.
+        string claudeApp = string.Join("\n",
+            "  \"mcpServers\": {",
+            "    \"" + Name + "\": {",
+            "      \"type\": \"http\",",
+            "      \"url\": \"" + url + "\",",
+            "      \"headers\": { \"Authorization\": \"Bearer " + key + "\" }",
+            "    }",
+            "  },");
         string desktop = string.Join("\n",
             "{",
             "  \"mcpServers\": {",
@@ -53,6 +62,11 @@ class Texts
                  Step(this["codeAdd"], claudeCode),
                  Step(this["codeCheck"]),
                  Step(this["codeAgain"], "claude mcp remove --scope user " + Name)),
+            Page("Claude app: Code", // the texts name it too
+                 Step(this["appOpen"], "notepad \"$env:USERPROFILE\\.claude.json\""),
+                 Step(this["appAdd"], claudeApp),
+                 Step(this["appCheck"]),
+                 Step(this["appAgain"])),
             Page("Claude Desktop",
                  Step(this["desktopOpen"]),
                  Step(this["desktopAdd"], desktop),

@@ -10,7 +10,7 @@
     "ja": "AI コントロール",
     "zh_CN": "AI 控制"
   },
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Midnight8k",
   "description": {
     "en": "Lets Claude, Codex and other AI assistants on this PC use the whole app for you over MCP: settings, camera, avatar, poses and pictures of the avatar. Only with a key that you generate.",

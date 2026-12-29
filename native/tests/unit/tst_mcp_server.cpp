@@ -227,7 +227,18 @@ void McpServerTest::showsHowToSetItUp()
         for (const ExtensionGuide::Step &step : page.steps)
             QVERIFY(!guide->hidden(step.code).contains(m_key));
     }
-    QCOMPARE(titles, (QStringList{"Claude Code", "Claude Desktop", "Codex", "Other programs"}));
+    QCOMPARE(titles, (QStringList{"Claude Code", "Claude app: Code", "Claude Desktop", "Codex", "Other programs"}));
+    // Without the command claude, the first page leads to the second. What that says to put after the first { of
+    // the settings file leaves the file whole.
+    QVERIFY(guide->pages[0].steps[0].text.contains(titles[1]));
+    QString settings = QStringLiteral("{\n  \"numStartups\": 3,\n  \"projects\": { \"C:/a\": { \"mcpServers\": {} } }\n}\n");
+    settings.insert(1, guide->pages[1].steps[1].code);
+    const QJsonObject merged = QJsonDocument::fromJson(settings.toUtf8()).object();
+    QCOMPARE(merged.keys(), (QStringList{"mcpServers", "numStartups", "projects"}));
+    const QJsonObject server = merged["mcpServers"].toObject()["vmagicallbody"].toObject();
+    QCOMPARE(server["type"].toString(), QStringLiteral("http"));
+    QCOMPARE(server["url"].toString(), url);
+    QCOMPARE(server["headers"].toObject()["Authorization"].toString(), QStringLiteral("Bearer ") + m_key);
     // The other button shows the same key again. It is saved, but not so that it can be read.
     QCOMPARE(press("setup")->secret, m_key);
     QFile saved(m_dir.filePath("data/") + kId + QStringLiteral("/key.bin"));
@@ -515,7 +526,7 @@ struct Bridge
 
     explicit Bridge(const ExtensionGuide &guide)
     {
-        const QString config = guide.pages.value(1).steps.value(1).code;
+        const QString config = guide.pages.value(2).steps.value(1).code;
         const QJsonObject server = QJsonDocument::fromJson(config.toUtf8()).object()["mcpServers"].toObject()["vmagicallbody"].toObject();
         QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
         const QJsonObject variables = server["env"].toObject();

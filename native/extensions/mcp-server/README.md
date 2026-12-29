@@ -8,13 +8,13 @@ It is an extension: it comes with the app's store, and nothing is running or lis
 
 1. In the app, open **Store**, install **AI control** and agree to what it asks for.
 2. Open **Extensions → Details** on its card and press **Generate key**.
-3. A window opens with the instructions for **Claude Code**, **Claude Desktop**, **Codex** and other programs. Each command or piece of a settings file has a **Copy** button that fills in your key.
+3. A window opens with the instructions for **Claude Code**, the **Code tab of the Claude app**, **Claude Desktop**, **Codex** and other programs. Each command or piece of a settings file has a **Copy** button that fills in your key.
 
 **Show setup instructions** opens that window again. **Generate key** makes a new key, and the old one stops working at once.
 
 | Assistant | How it connects |
 |---|---|
-| Claude Code, and the Code tab of the Claude app | HTTP, added with `claude mcp add` |
+| Claude Code, and the Code tab of the Claude app | HTTP, added with `claude mcp add` or, without that command, in `%USERPROFILE%\.claude.json` |
 | Codex: command line, editor extension and app | HTTP, in `%USERPROFILE%\.codex\config.toml` |
 | Claude Desktop | Starts `vmab_mcp.exe --stdio`, which passes everything on to the running extension |
 

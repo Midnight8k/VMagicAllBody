@@ -181,7 +181,7 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
 - **Source:** `src/extensions/`. `ExtensionLayer` does the blending.
 
 **AI control** is an extension in the store that lets Claude, Codex and other AI assistants use the app for you, over the Model Context Protocol (MCP). They can change every setting, start the camera, open avatars, pose and animate the avatar, and look at pictures of it.
-- **Set it up:** install it from the **Store**, then press **Generate key** under **Extensions → Details**. A window shows how to connect Claude Code, Claude Desktop, Codex and other programs, with your key filled in by **Copy**. The key stays hidden until you turn on **Show the key**.
+- **Set it up:** install it from the **Store**, then press **Generate key** under **Extensions → Details**. A window shows how to connect Claude Code (with or without its command line), Claude Desktop, Codex and other programs, with your key filled in by **Copy**. The key stays hidden until you turn on **Show the key**.
 - **Start over:** **Generate key** makes a new key, and the old one stops working at once. **Show setup instructions** shows the current one again.
 - **What stays yours:** assistants never see the camera image, and can't install or allow extensions.
 - **Where it listens:** on `127.0.0.1:39591`, and only while it is installed and on. The port can be changed. Web pages are always refused.

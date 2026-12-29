@@ -26,7 +26,7 @@ using Microsoft.Win32.SafeHandles;
 [assembly: AssemblyTitle("AI control")]
 [assembly: AssemblyProduct("AI control for VMagic All Body")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Midnight8k, MIT license")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 
 // The key that lets a program in. The app's settings are not secret, so it is kept here instead, encrypted for
 // this Windows user.

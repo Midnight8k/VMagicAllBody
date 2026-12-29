@@ -31,7 +31,7 @@ using namespace std::chrono_literals;
 
 constexpr int kSpacing = 8;
 constexpr int kSectionSpacing = 16;
-constexpr QSize kUsualSize(640, 620);
+constexpr QSize kUsualSize(700, 640);
 constexpr double kScreenShare = 0.9;
 constexpr auto kCopiedShown = 2s;
 
