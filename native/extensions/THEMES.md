@@ -2,7 +2,12 @@
 
 A theme changes how the whole app looks: colours, fonts, the way buttons and cards are drawn, and the picture behind them. It is made of text files and fonts, with no program in it, so a theme cannot run anything on the user's PC.
 
-The four themes in the store are made this way. [Their files](../store/theme-installer) are the best place to start.
+**To make one:**
+1. Copy [the files of the four themes in the store](../store/theme-installer) and keep the theme that is closest to yours.
+2. Change [the manifest](#the-package), with an `id` of your own, and [the theme file](#the-theme-file).
+3. In the app, choose **Extensions → Developer tools → Load folder…** and pick your folder. Then choose the theme under **Appearance**.
+4. If the app refuses it, the message says which [colours are too close](#it-has-to-be-readable).
+5. Pack it with `pack_extension.ps1 <your folder>`, as [every extension](README.md#pack-it).
 
 ## The package
 
@@ -24,8 +29,6 @@ A theme package is an extension whose `manifest.json` has `themes` instead of `r
 
 - It can have up to 20 themes, and `homepage` and `icon` as usual.
 - It cannot have `run`, `permissions` or `settings`.
-
-Pack it with `pack_extension.ps1 <your folder>`, as [every extension](README.md#pack-it). To try it out, use **Extensions → Developer tools → Load folder…**, then choose the theme under **Appearance**.
 
 ## The theme file
 
@@ -56,7 +59,7 @@ Pack it with `pack_extension.ps1 <your folder>`, as [every extension](README.md#
 | `font` | Optional. `family`; up to 4 `files` (.ttf or .otf, 4 MB each) beside the theme file, unless Windows has the font; and `size`, 0.8 to 1.3, for fonts that look smaller or larger than others |
 | `light`, `dark` | Colours for each mode, as `#RRGGBB`. Both are needed; a colour you leave out keeps its usual value |
 
-Letters that the font does not have are shown in the Windows font. Ship a font only if its licence allows it, and put the licence beside it.
+Letters that the font does not have are shown in the Windows font. Ship a font only if its license allows it, and put the license beside it.
 
 ## Colours
 

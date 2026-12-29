@@ -14,7 +14,7 @@
 ![Qt](https://img.shields.io/badge/Qt-6.10-41cd52)
 ![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-DirectML-7f52ff)
 
-**[Download for Windows](https://github.com/Midnight8k/VMagicAllBody/releases/latest)** · [What is new](CHANGELOG.md)
+**[Download for Windows](https://github.com/Midnight8k/VMagicAllBody/releases/latest)** · [User guide](docs/user-guide.md) · [What is new](CHANGELOG.md)
 
 > ### 🤖 Let an AI run your avatar and OBS together
 > VMagic All Body has its own **MCP server**, so Claude, Codex and other AI assistants can use the whole app for you. Give the same assistant an MCP server for OBS as well, and one request covers both:
@@ -23,245 +23,105 @@
 >
 > **[Set it up](#ai-control-with-obs)** · New in version 0.4.0
 
----
+> ### 🎛️ Control your avatar from an Elgato Stream Deck
+> The app comes with its own **Stream Deck plugin**. Stand up, sit down, rest your avatar's hands or calibrate with one press, even while OBS or a game has the focus. The keys light up to show what is on.
+>
+> <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/stand@2x.png" alt="Stand key" width="72"> <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/sit_on@2x.png" alt="Sit key, lit because Seated mode is on" width="72"> <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/handson_on@2x.png" alt="Start hand tracking key, lit because hands are tracked" width="72"> <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/handsoff@2x.png" alt="Stop hand tracking key" width="72"> <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/calibrate@2x.png" alt="Calibrate key" width="72">
+>
+> **[Set it up](#stream-deck)** · Included with the app
 
 ## Contents
 
 - [Features](#features)
 - [Download and install](#download-and-install)
 - [Using it](#using-it)
-- [Build from source](#build-from-source)
-- [Repository layout](#repository-layout)
-- [How it works](#how-it-works)
-- [Integrations](#integrations)
-- [Command-line options](#command-line-options)
-- [Testing and verification](#testing-and-verification)
+- [Integrations](#integrations): OBS, AI assistants, Stream Deck, VSeeFace and others
 - [Questions and answers](#questions-and-answers)
 - [Known limits](#known-limits)
 - [Documentation](#documentation)
+- [Build from source](#build-from-source)
 - [Third-party components](#third-party-components)
 - [License](#license)
 
 ## Features
 
-| | |
-|---|---|
-| **Full body or seated** | *Full body* tracks everything in frame. *Seated* is built for a desk webcam: the torso stays planted on the chair, you lean forward and back with your face's distance, shrugs move the shoulders, and the hands find their way back in as soon as they come into view. Switch any time with **Ctrl+B**. |
-| **Hands and fingers** | 21 points per hand. In Seated mode a palm detector searches the whole image, so hands are picked up without waiting for the body pose. **Ctrl+H** rests the hands on the lap while you type or eat. |
-| **Face** | A 478-point face mesh with irises, plus Google's blendshape model scoring 52 expressions every frame. That drives blinks, the A/I/U/E/O mouth shapes, happy and sad, eyebrows (Perfect Sync or VRoid shapes) and eye gaze. |
-| **Lip sync from your voice** | A from-scratch voice analyser (LPC envelope, pitch-based voicing, adaptive noise floor) picks the vowel every 10 ms. Fans and typing don't open the mouth. A short calibration teaches it your own vowels. |
-| **Alive when idle** | Blinks, small eye movements, eye contact with the viewer, head drift and natural breathing with occasional sighs, modelled on VMagicMirror. Idle motion never overrides a tracked bone. |
-| **Steady, not laggy** | One Euro filtering, glitch rejection, visibility hysteresis and short dropout holds. On the built-in jitter benchmark, wrist flicks went from 29 per minute to 0, with only slightly more lag in fast motion. |
-| **Its own VRM renderer** | VRM 0.x and 1.0 loaded without third-party libraries. MToon toon shading, outlines, spring-bone hair and clothes, and VRM 1.0 node constraints, on OpenGL 3.3. |
-| **GPU inference** | Pose, hand, palm and face models run on ONNX Runtime with DirectML, about 8 ms per frame on an RX 7800 XT. The CPU is available as a fallback. |
-| **Desktop mascot** | **Pop out avatar** puts the avatar in a borderless, see-through, click-through window that OBS can capture with transparency. |
-| **Stream Deck** | A bundled plugin switches modes, toggles hand tracking and calibrates, even while OBS or a game has the focus. |
-| **Extensions (early)** | Separate programs that read the live pose, move the avatar and use the app's controls, installed from one file after you approve what they may do. [Make your own](native/extensions/README.md). |
-| **AI control (MCP)** | New in version 0.4.0: an extension in the store lets Claude, Codex and other AI assistants use the whole app for you: settings, camera, avatar, poses and animations. With an MCP server for OBS beside it, one assistant [runs your avatar and OBS together](#ai-control-with-obs). Generate a key and follow the instructions in the app. [How it works](native/extensions/mcp-server/README.md). |
-| **Themes** | A built-in store with four themes: Frutiger Aero, Handwritten, Windows 11 and OpenDyslexic. Each has a light and a dark version that is checked for contrast. [Make your own](native/extensions/THEMES.md). |
-| **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, and six languages: English, Português (Brasil), Español, Français, 日本語 and 简体中文. |
-| **Accessible** | Any installed font, text up to 200%, a high-contrast look (or your Windows contrast theme), full keyboard access, and names and announcements for screen readers. |
+**Tracking, from one webcam**
+- **Full body or seated.** Full body follows everything in the picture. Seated is made for a desk: the avatar stays on its chair, and leans, shrugs and moves its hands with you.
+- **Hands and fingers,** with 21 points per hand.
+- **Face:** blinks, winks, eye direction, eyebrows, mouth shapes, happy and sad.
+- **Lip sync from your voice.** It ignores fans and typing, and can learn your own vowels.
+- **Steady, not laggy.** Filters remove the shaking and sudden jumps that webcam tracking is known for.
+- **Runs on your graphics card,** in about 8 ms per frame on an RX 7800 XT. The processor works too.
+
+**Your avatar**
+- **VRM 0.x and 1.0,** with toon shading, outlines, and hair and clothes that move.
+- **Alive when you are still:** it blinks, breathes, looks around and keeps eye contact.
+
+**Streaming**
+- **Transparent pop-out window** for OBS, or as a mascot on your desktop.
+- **VMC output** to VSeeFace, Warudo, VNyan and VMagicMirror.
+- **[Elgato Stream Deck plugin](#stream-deck)** that works while a game has the focus.
+- **AI control** *(new in 0.4.0)*: Claude, Codex and other assistants can [run your avatar and OBS together](#ai-control-with-obs).
+
+**The app itself**
+- **Six languages:** English, Português (Brasil), Español, Français, 日本語 and 简体中文.
+- **Accessible:** any font, text up to 200%, high contrast, full keyboard use and screen reader support.
+- **Four themes** in the built-in store, each in light and dark. You can [make your own](native/extensions/THEMES.md).
+- **Extensions:** programs that read your pose or move the avatar. You can [make your own](native/extensions/README.md) (preview).
 
 <p align="center">
   <img alt="Seated mode: the camera frames the avatar's torso from just above the hips to the top of the head" src="docs/screenshots/seated_torso_camera.png" width="420">
-  <br><em>Seated mode frames the torso, the way a desk webcam sees you.</em>
+  <br><em>Seated mode shows the avatar from the hips up, the way a desk webcam sees you.</em>
 </p>
 
 ## Download and install
 
-1. Download **VMagicAllBody-&lt;version&gt;-setup.exe** from the [latest release](https://github.com/Midnight8k/VMagicAllBody/releases/latest) and run it. It needs no administrator.
-2. Windows may show **"Windows protected your PC"**, because the app is new and not code-signed. If you trust the download, choose **More info**, then **Run anyway**. The release page gives the installer's SHA-256, so you can check the file first.
-3. Start **VMagic All Body** from the Start menu.
-
-To update, run the newer installer: your settings and extensions are kept. To remove the app, use **Installed apps** in Windows Settings.
-
 **You need:**
 - Windows 10 or 11, 64-bit
-- A webcam. A microphone is optional, for lip sync.
-- A DirectX 12 GPU for DirectML inference is recommended. The CPU works too, more slowly.
-- A `.vrm` avatar (VRM 0.x or 1.0), for example one made in VRoid Studio
+- A webcam
+- An avatar as a `.vrm` file, for example made in VRoid Studio
+- Recommended: a graphics card with DirectX 12. Without one, tracking is slower
+- Optional: a microphone, for lip sync
+
+**To install:**
+1. Download **VMagicAllBody-&lt;version&gt;-setup.exe** from the [latest release](https://github.com/Midnight8k/VMagicAllBody/releases/latest) and run it. You don't need to be an administrator.
+2. Windows may show **"Windows protected your PC"**, because the app is new and not code-signed. If you trust the download, choose **More info**, then **Run anyway**. The release page gives the file's SHA-256, so you can check it first.
+3. Start **VMagic All Body** from the Start menu.
+
+**To update,** run the newer installer. Your settings and extensions are kept.
+
+**To remove it,** use **Installed apps** in Windows Settings.
 
 ## Using it
 
-1. **Load your avatar:** open a `.vrm` with **Open VRM…** on the Avatar page, or drop it on the window. The last avatar reopens automatically.
-2. **Start the camera** and pick **Full body** (stand back so you are fully in frame) or **Seated** (desk framing, chest up).
-3. **Calibrate** (Tracking page) while sitting or standing normally and looking straight at the screen. This sets your resting face, gaze, eyebrow height, sitting distance and shoulder height.
-4. Optionally turn on **Move the mouth when I talk** on the Voice page, and run **Calibrate vowels…**.
-5. Show the avatar on stream: capture the main window, chroma-key the solid background, or use **Pop out avatar** (see [OBS](#obs)).
+1. **Open your avatar:** drop a `.vrm` file on the window, or choose **Open VRM…** on the **Avatar** page.
+2. **Choose a mode:** **Seated** at a desk, or **Full body** if the camera can see all of you.
+3. **Press Start camera.**
+4. **Calibrate:** sit or stand as you normally do, look at the screen with a relaxed face, and press **Calibrate** on the **Tracking** page.
+5. **Show it on stream:** see [OBS](#obs) below.
 
-| Shortcut | Action |
+| Shortcut | What it does |
 |---|---|
-| **Ctrl+B** | Switch between Full body and Seated, from any of the app's windows |
-| **Ctrl+H** | Start or stop hand tracking (Seated mode) |
-| **Esc** | Bring the popped-out avatar back to the main window |
-| Scroll / Ctrl+scroll / Shift+scroll | In the pop-out window: zoom / resize the window / turn the avatar. Double-click resets. |
+| **Ctrl+B** | Switch between Full body and Seated |
+| **Ctrl+H** | Start or stop hand tracking in Seated mode, for example while you type |
+| **Esc** | Bring the popped-out avatar back |
 
-Every feature, setting and default is described in the [native app guide](native/README.md#using-the-app).
-
-## Build from source
-
-**You need:**
-- Visual Studio Build Tools 2022 or newer (MSVC, C++ desktop workload)
-- CMake 3.21 or newer, and Ninja
-- Qt 6.10 for MSVC 2022 64-bit with the **Multimedia** and **WebSockets** modules, by default at `C:\Qt\6.10.3\msvc2022_64` (override with the `QT_DIR` environment variable)
-- Python 3.12 (with [uv](https://github.com/astral-sh/uv) or `venv`), only for the one-time model conversion
-- Node.js 22 or newer, only for the Stream Deck and extension checks
-- [Inno Setup 6](https://jrsoftware.org/isinfo.php), only for making the installer
-
-All commands run from the repository root in PowerShell.
-
-### 1. Fetch the native dependencies (once)
-
-```powershell
-powershell -ExecutionPolicy Bypass -File native\tools\fetch_deps.ps1
-```
-
-This downloads ONNX Runtime 1.24.4 (DirectML build) and DirectML 1.15.4 from nuget.org into `native\third_party\`.
-
-### 2. Convert the tracking models (once)
-
-The app runs Google's MediaPipe models converted to ONNX. They aren't stored in the repository.
-
-1. Download these files from `https://storage.googleapis.com/mediapipe-assets/` into `native\models\src\`:
-   - `pose_detection.tflite`
-   - `pose_landmark_lite.tflite`, `pose_landmark_full.tflite`, `pose_landmark_heavy.tflite`
-   - `hand_landmark_full.tflite`
-   - `hand_landmarker.task` (provides the palm detector for Seated mode)
-   - `face_landmarker.task` (provides the 478-point face mesh and the blendshape model)
-2. Create the converter environment:
-   ```powershell
-   uv venv --python 3.12 native\tools\.venv
-   ```
-   ```powershell
-   uv pip install --python native\tools\.venv\Scripts\python.exe tensorflow==2.17.1 tf2onnx==1.16.1 onnx==1.17.0 onnxruntime==1.20.1 "numpy<2" "protobuf<5"
-   ```
-3. Convert:
-   ```powershell
-   native\tools\.venv\Scripts\python -I native\tools\convert_models.py
-   ```
-
-The converted models land in `native\models\`. `native\models\models.json` records each model's expected inputs and outputs.
-
-### 3. Build and run
-
-```powershell
-powershell -ExecutionPolicy Bypass -File native\tools\build.ps1
-```
-
-```powershell
-powershell -ExecutionPolicy Bypass -File native\tools\run.ps1
-```
-
-The first build configures `build-native\` with `qt-cmake` and Ninja. `run.ps1` starts the app with Qt's DLLs on `PATH` and passes any arguments through.
-
-### 4. Make a standalone package (optional)
-
-```powershell
-powershell -ExecutionPolicy Bypass -File native\tools\package.ps1
-```
-
-This makes an optimised Release build and produces:
-
-| Output | What it is |
-|---|---|
-| `dist\VMagicAllBody\` | A self-contained folder (about 230 MB). It runs on any Windows 10/11 x64 PC without Qt, Visual Studio or the VC++ redistributable. |
-| `dist\VMagicAllBody-<version>-setup.exe` | The installer (about 90 MB): Start menu entry, uninstaller, updates in place, no administrator needed. Building it needs [Inno Setup 6](https://jrsoftware.org/isinfo.php). |
-| `dist\VMagicAllBody-<version>-win64.zip` | The same folder zipped (about 110 MB), for use without installing. |
-| `dist\symbols\VMagicAllBody-<version>.pdb` | Not for sharing. Keep it for each release: it makes that version's crash reports readable. |
-| `dist\VMagicAllBody\StreamDeck\VMagicAllBody.streamDeckPlugin` | The Stream Deck plugin, ready to double-click. |
-
-### Trying the web prototype
-
-```powershell
-python -m http.server 8080 --bind 127.0.0.1 --directory web
-```
-
-Then open http://localhost:8080. See [web/README.md](web/README.md).
-
-## Repository layout
-
-```
-VMagicAllBody/
-├── native/                       The desktop app (C++20, Qt 6). This is the main product.
-│   ├── src/
-│   │   ├── app/                  Windows, settings pages, theme, Stream Deck control server, self-test
-│   │   ├── tracking/             Pose, palm, hand and face models on ONNX Runtime + DirectML
-│   │   ├── solver/               Landmarks → humanoid rig: filtering, seated mode, idle animation
-│   │   ├── extensions/           Channel for extension programs, the Extensions page, themes and the store
-│   │   ├── avatar/               glTF/VRM loader, spring bones, MToon renderer (GLSL shaders)
-│   │   ├── audio/                Microphone input and the lip-sync voice analyser
-│   │   └── output/               VMC Protocol sender (OSC over UDP)
-│   ├── extensions/               For extension authors: guides, protocol, two examples, Body Sway, AI control (MCP), packing tool
-│   ├── store/                    What the store offers: the four themes
-│   ├── streamdeck/               Stream Deck plugin (plain HTML/JS, no build step) and its guide
-│   ├── translations/             Qt Linguist .ts files: pt_BR, es, fr, ja, zh_CN
-│   ├── resources/                App icon in every size
-│   ├── installer/                Inno Setup script of the installer
-│   ├── licenses/                 License texts that ship with the app
-│   ├── models/                   Converted ONNX models (generated, not committed; see above)
-│   ├── tools/                    build, run, package, fetch_deps and model-conversion scripts
-│   ├── tests/                    Unit tests, package, OBS, extension and Stream Deck checks, test images
-│   └── README.md                 Full user guide and technical reference for the app
-├── web/                          The original browser prototype (three.js + MediaPipe, no build step)
-└── docs/                         Screenshots and the extension design
-```
-
-`native/third_party/`, `native/models/*.onnx`, `native/tools/.venv/` and all build output (`build-native*/`, `dist/`) are regenerated by the scripts and are kept out of git.
-
-## How it works
-
-```mermaid
-flowchart LR
-    cam["Webcam<br/>(Qt Multimedia)"] --> trk
-    mic["Microphone"] --> voice["VoiceAnalyzer<br/>LPC vowels · voicing · noise floor"]
-
-    subgraph trk["Tracking thread · ONNX Runtime + DirectML"]
-        direction TB
-        pose["Pose<br/>detector + 33-point landmarks"]
-        hands["Hands<br/>21 points each · palm detector when seated"]
-        face["Face<br/>478-point mesh + 52 blendshapes"]
-        pose --> hands
-        pose --> face
-    end
-
-    trk --> solver["AvatarSolver<br/>One Euro filters · glitch rejection<br/>seated mode · grounding"]
-    voice --> solver
-    idle["IdleAnimator<br/>blinks · gaze · breathing"] --> solver
-
-    solver --> vrm["VrmAvatar<br/>retarget · expressions · look-at<br/>constraints · spring bones"]
-    vrm --> render["AvatarRenderer<br/>OpenGL 3.3 · MToon · outlines"]
-    solver --> vmc["VmcSender<br/>OSC over UDP"]
-    vmc --> apps["VSeeFace · Warudo<br/>VNyan · VMagicMirror"]
-```
-
-1. **Capture.** Qt Multimedia feeds camera frames to a worker thread that keeps only the newest frame, so tracking never falls behind.
-2. **Tracking.** A pose detector finds the person, then each landmark model follows its own region of interest from frame to frame. Hand and face crops are seeded from the pose's wrist and face points (MediaPipe Holistic style), so left and right are always known. The blendshape model is tiny and runs on the CPU in well under a millisecond.
-3. **Solving.** `AvatarSolver` retargets the landmarks onto a normalized humanoid rig. It filters noise, gates on confidence, rejects one-frame glitches, eases to a rest pose when a part is lost, and keeps the feet on the floor. Seated mode, voice lip sync and the idle animator are layered on here.
-4. **Output.** `VrmAvatar` maps the rig onto the model's own bones and expressions. `AvatarRenderer` draws it, and `VmcSender` streams the same pose over the VMC Protocol.
-
-The full pipeline, the flick-reduction measures and the renderer are described in [native/README.md: How it works](native/README.md#how-it-works) and [Avatar rendering](native/README.md#avatar-rendering-srcavatar).
+The **[user guide](docs/user-guide.md)** explains every feature and setting, and helps with [problems](docs/user-guide.md#troubleshooting).
 
 ## Integrations
 
-### VMC Protocol (VSeeFace, Warudo, VNyan, VMagicMirror)
-
-1. On the Output page, tick **Send to VSeeFace / Warudo / VMagicMirror**. The default target is `127.0.0.1:39539`.
-2. Enable the VMC receiver on the same port in the receiving app.
-
-Bones, blinks, `A I U E O`, `Joy`, `Sorrow`, eye bones (`LeftEye`, `RightEye`) and Perfect Sync eyebrow names are sent.
-
 ### OBS
 
-To capture the popped-out avatar with transparency, add a **Window Capture** source:
-- **Window:** `[VMagicAllBody.exe]: VMagic All Body avatar`
-- **Capture Method:** **Windows 10 (1903 and up)**. Don't leave it on *Automatic*: for this window Automatic picks BitBlt, which captures only black.
-- Untick **Capture Cursor**. The window's size is the capture resolution, and **Ctrl+scroll** on the avatar resizes it.
+1. Press **Pop out avatar** in the app.
+2. In OBS, add a **Window Capture** source, and choose the window `[VMagicAllBody.exe]: VMagic All Body avatar`.
+3. Set **Capture Method** to **Windows 10 (1903 and up)**. With *Automatic*, the capture is black.
+4. Turn off **Capture Cursor**.
 
-If you need BitBlt, right-click the avatar and choose **Background → Solid colour (for OBS capture)**, then add a **Chroma Key** filter in OBS.
+The avatar appears with a transparent background. **Ctrl+scroll** on it changes its size, which is also the capture resolution. If you would rather use a chroma key, see [the user guide](docs/user-guide.md#with-a-chroma-key).
 
 ### AI control, with OBS
 
-An AI assistant can use several MCP servers at once. With one for VMagic All Body and one for OBS, it can prepare and run your stream across both apps from a single request.
+MCP (Model Context Protocol) is a common way to let AI assistants use other programs. Each program needs its own *MCP server*, and an assistant can use several at once. With one for VMagic All Body and one for OBS, it can prepare and run your stream across both apps from a single request.
 
 | MCP server | What the assistant can do with it | Where it comes from |
 |---|---|---|
@@ -288,89 +148,40 @@ An AI assistant can use several MCP servers at once. With one for VMagic All Bod
 
 ### Stream Deck
 
-A bundled Stream Deck plugin controls the app from physical keys, even while OBS or a game has the focus. Double-click `StreamDeck\VMagicAllBody.streamDeckPlugin` in the app's folder (`%LOCALAPPDATA%\Programs\VMagicAllBody` if you used the installer) to install it. Stream Deck then shows a **VMagic All Body** category with seven keys:
+The app comes with a plugin for the Elgato Stream Deck. Its keys work while another window, such as OBS or a game, has the focus.
 
-| Key | What it does | Lit (teal) while |
+**Set it up:**
+1. Install the Stream Deck software, version 5.0 or newer.
+2. Open the app's folder. If you used the installer, it is `%LOCALAPPDATA%\Programs\VMagicAllBody`.
+3. Double-click `StreamDeck\VMagicAllBody.streamDeckPlugin`.
+4. In the Stream Deck software, drag the keys you want from the **VMagic All Body** category.
+
+| | Key | What it does |
 |---|---|---|
-| **Stand (full body)** | switches to Full body | Full body is on |
-| **Sit (seated)** | switches to Seated | Seated is on |
-| **Start hand tracking** | tracks the arms and hands in Seated mode | hands are tracked |
-| **Stop hand tracking** | hands rest on the lap (Seated mode) | hand tracking is stopped |
-| **Stand / sit toggle** | switches between the two | shows the current mode |
-| **Hand tracking toggle** | starts or stops hand tracking | shows whether hands are tracked |
-| **Calibrate** | same as the Calibrate button; a tick confirms | — |
+| <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/stand_on@2x.png" alt="Stand key" width="48"> | **Stand (full body)** | Switches to Full body |
+| <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/sit_on@2x.png" alt="Sit key" width="48"> | **Sit (seated)** | Switches to Seated |
+| <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/handson_on@2x.png" alt="Start hand tracking key" width="48"> | **Start hand tracking** | Tracks your arms and hands in Seated mode |
+| <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/handsoff_on@2x.png" alt="Stop hand tracking key" width="48"> | **Stop hand tracking** | Rests the avatar's hands on its lap in Seated mode |
+| <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/toggle_sit@2x.png" alt="Stand / sit toggle key" width="48"> | **Stand / sit toggle** | Switches between the two modes, and shows the current one |
+| <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/toggle_handson@2x.png" alt="Hand tracking toggle key" width="48"> | **Hand tracking toggle** | Starts or stops hand tracking, and shows which |
+| <img src="native/streamdeck/com.vmagicallbody.control.sdPlugin/imgs/keys/calibrate@2x.png" alt="Calibrate key" width="48"> | **Calibrate** | Does the same as the app's **Calibrate** button |
 
-- **Live state:** the keys follow the app's state, whatever changed it (a key, the app's buttons, Ctrl+B or Ctrl+H).
-- **App closed:** while the app is closed, the keys show as not active and a press shows Stream Deck's warning triangle.
-- **Reconnecting:** the plugin finds the app within 2 s of it starting, and reconnects by itself after a restart.
-- **Under the hood:** the plugin is plain HTML/JavaScript with no build step (`native/streamdeck/`). It talks to the app over the [local control API](#local-control-api).
+- **Always up to date:** the first four keys are teal while what they do is on, even if you changed it in the app.
+- **One press, several things:** the keys work in Stream Deck Multi Actions. For example, sit down and stop hand tracking together.
+- **Start them in any order:** the plugin finds the app within 2 seconds.
 
-The [Stream Deck guide](native/streamdeck/README.md) covers the details: a sequence diagram of how it works, developing and debugging the plugin, adding a new key, tests and troubleshooting.
+[Stream Deck guide](native/streamdeck/README.md): how it works, troubleshooting, and adding your own keys
 
-### Local control API
+### VMC Protocol (VSeeFace, Warudo, VNyan, VMagicMirror)
 
-The app runs a WebSocket server on `ws://127.0.0.1:39590`, reachable from this PC only. Connections that come from web pages are refused. Any tool can use it:
+1. Turn on the VMC receiver in the other program, on port 39539.
+2. On the **Output** page, turn on **Send over VMC**. Do this each time you start the app, as it isn't saved.
 
-```jsonc
-// Commands (client → app)
-{"command": "setBodyMode", "value": "fullBody" | "seated" | "toggle"}
-{"command": "setHandTracking", "value": true | false | "toggle"}
-{"command": "calibrate"}
-{"command": "getState"}
+[More about VMC output](docs/user-guide.md#send-the-pose-to-another-program-vmc)
 
-// State, sent on connect and whenever it changes (app → client)
-{"event": "state", "app": "VMagicAllBody", "protocol": 1, "bodyMode": "seated",
- "handTracking": true, "camera": "running" | "starting" | "stopped"}
-```
+### Your own tools
 
-The protocol is documented in [`native/src/app/RemoteControl.h`](native/src/app/RemoteControl.h).
-
-## Command-line options
-
-Pass these to `VMagicAllBody.exe`, or to `native\tools\run.ps1` during development.
-
-| Option | What it does |
-|---|---|
-| `--avatar <file.vrm>` | Opens this avatar at start-up without remembering it |
-| `--pop-out` | Starts with the avatar in the desktop-mascot window |
-| `--install-extension <file.vmabext>` | Asks whether to install this extension |
-| `--check-extension <file.vmabext>` | Checks an extension package without installing it, and exits |
-| `--no-extensions` | Starts without running any extension, for troubleshooting |
-| `--language <en\|pt_BR\|es\|fr\|ja\|zh_CN>` | Shows a language for this run only |
-| `--new-instance` | Opens another copy even if the app is already running. Normally a second start brings the running window forward. |
-| `--selftest` | Runs the solver self-test and exits |
-| `--jitter` | Runs the jitter benchmark (flicks per minute, shake, lag) and exits |
-| `--image <photo> [--frames N] [--seated] [--cpu]` | Tracks a still image and prints the landmarks as JSON |
-| `--render <file.vrm> --out <png> --pose <name>` | Renders the avatar offscreen in a test pose (`rest`, `test`, `seated`, `armsup`, `look`, `happy`, `swing`…) |
-| `--voice <file.wav> [--calibrate <vowels.wav>]` | Prints the speech and vowels found in a 16-bit WAV file |
-| `--probe-cameras` | Prints each camera's frame format and orientation |
-| `--probe-mics` | Opens each microphone for a second and prints its level. Nothing is recorded. |
-| `--crash-test` | Crashes on purpose, to check that a crash report is written |
-
-The app has no terminal window of its own. Options that print something use the terminal they were started from. PowerShell doesn't wait for windowed apps, so add `| Out-Host` to see the output in order (`run.ps1` does this).
-
-## Testing and verification
-
-| Check | Command | What it covers |
-|---|---|---|
-| Unit tests and coverage | `native\tools\coverage.ps1 [-Open]` | Builds and runs all unit tests and the app's own checks, then shows how much of the code they run, file by file. Fails if a test fails or coverage is below 80%. |
-| Solver self-test | `native\tools\run.ps1 --selftest` | 62 checks with synthetic poses: rest pose and mirroring, hinges, grounding, Seated mode, glitch rejection, lip sync, idle animation, expressions, gaze, eyebrows and translations |
-| Jitter benchmark | `native\tools\run.ps1 --jitter` | 30 s of motion through MediaPipe-like noise, glitches and dropouts |
-| Reference comparison | `native\tools\.venv\Scripts\python -I native\tests\compare_reference.py native\tests\data\pose.jpg` | This pipeline's landmarks against Google's official MediaPipe Tasks output. Needs a build and `mediapipe` installed in the venv. |
-| Package check | `native\tests\check_package.ps1` | Runs the packaged exe with only Windows on `PATH`: self-test, GPU inference, rendering, the extension package check, the store, microphones, the main window, the Stream Deck channel, single start, the log, crash reports and license texts. Close the app first. |
-| Pop-out window | `native\tests\check_avatar_window.ps1 -Vrm <file>` | Transparency and click-through |
-| OBS capture | `native\tests\check_obs_wgc.ps1 -Vrm <file>` | What OBS's *Windows 10 (1903 and up)* method sees |
-| Extensions | `node native\tests\check_extensions.mjs` | Acts as an extension's program against the running app: tokens, permissions, poses and commands. The top of the file says how to connect it. |
-| Control API | `node native\tests\check_remote_control.mjs` | Commands, state broadcasts, errors and refusing web origins (app running) |
-| Stream Deck plugin | `node native\tests\check_streamdeck_plugin.mjs [offline]` | The plugin's own code against a fake Stream Deck |
-
-Measured results:
-- Pose landmarks are within 2.6% of torso length of Google's reference (median).
-- The face mesh is within 1.1% of eye distance of Google's reference (median).
-- Blendshape scores differ from Google's by 0.011 on average.
-- On the jitter benchmark, wrist flicks went from 29 per minute to 0. Lag on a fast arm swing went from 16.7° to 18.1°.
-
-The details are in [native/README.md: Verification](native/README.md#verification).
+Scripts and other programs can switch modes and calibrate over a [local WebSocket](native/streamdeck/README.md#protocol). To read the pose or move the avatar, make an [extension](native/extensions/README.md).
 
 ## Questions and answers
 
@@ -389,6 +200,9 @@ Yes, with a transparent background or a chroma key. See [OBS](#obs).
 **Can an AI control my avatar and OBS?**
 Yes, from version 0.4.0. AI control lets Claude, Codex and other assistants use VMagic All Body, and a separate MCP server lets the same assistant use OBS. See [AI control, with OBS](#ai-control-with-obs).
 
+**Does it work with an Elgato Stream Deck?**
+Yes. The plugin comes with the app. See [Stream Deck](#stream-deck).
+
 **Does it work with VSeeFace, Warudo, VNyan and VMagicMirror?**
 Yes, over the [VMC Protocol](#vmc-protocol-vseeface-warudo-vnyan-vmagicmirror).
 
@@ -403,25 +217,38 @@ No, only Windows 10 and 11.
 
 ## Known limits
 
-- One person at a time. Depth from a single camera is noisy, especially for forearms pointing at the lens.
-- In Full body mode, hands are found from the body pose only. The palm detector runs in Seated mode, where hands are large enough for it.
-- Webcam eye gaze is approximate and wanders a little when your face is small in the image.
-- The renderer doesn't draw normal maps, MatCap, UV animation, shadows or first-person mesh annotations yet. Skins with more than 256 joints are rejected.
-- The app is Windows only: inference uses DirectML and the package is built with MSVC.
+- **One person at a time.**
+- **Depth is rough** with a single camera, especially when a forearm points at it.
+- **Hands need to be close enough.** Seated mode finds them best. In Full body mode, they may be too small in the picture.
+- **Eye direction is approximate,** and wanders a little when your face is small in the picture.
+- **Some avatar details aren't drawn yet:** normal maps, MatCap, UV animation and shadows. Avatars with a skin of more than 256 joints can't be opened.
+- **Windows only.**
 
 ## Documentation
 
-| Document | Contents |
+**For everyone**
+
+| Document | What is in it |
 |---|---|
-| [CHANGELOG.md](CHANGELOG.md) | What is new in each version |
-| [native/README.md](native/README.md) | The complete user guide and technical reference for the desktop app |
-| [native/extensions/README.md](native/extensions/README.md) | Making extensions: examples, the manifest and packing |
-| [native/extensions/PROTOCOL.md](native/extensions/PROTOCOL.md) | The extension protocol: every message, bone name and limit |
-| [native/extensions/THEMES.md](native/extensions/THEMES.md) | Making themes |
-| [native/extensions/mcp-server/README.md](native/extensions/mcp-server/README.md) | AI control: the MCP server for Claude, Codex and others, also together with OBS |
-| [docs/extensions-design.md](docs/extensions-design.md) | How extensions, themes and the store are designed, and why |
-| [native/streamdeck/README.md](native/streamdeck/README.md) | The Stream Deck plugin: install, keys, protocol, architecture, development and tests |
-| [web/README.md](web/README.md) | The browser prototype and its solver |
+| [User guide](docs/user-guide.md) | Every feature, setting and shortcut, and troubleshooting |
+| [AI control](native/extensions/mcp-server/README.md) | What AI assistants can do with the app, and how it is kept safe |
+| [Stream Deck](native/streamdeck/README.md) | The keys, how the plugin works, and how to add a key |
+| [Changelog](CHANGELOG.md) | What is new in each version |
+
+**For makers and developers**
+
+| Document | What is in it |
+|---|---|
+| [Making themes](native/extensions/THEMES.md) | Colours, fonts and styles. No programming |
+| [Making extensions](native/extensions/README.md) | Examples, the manifest and packing |
+| [Extension protocol](native/extensions/PROTOCOL.md) | Every message, bone name and limit |
+| [Extension design](docs/extensions-design.md) | How extensions, themes and the store work, and why |
+| [Developer guide](native/README.md) | Building, how the app works, tests and releases |
+| [Web prototype](web/README.md) | The first version, which ran in the browser |
+
+## Build from source
+
+The app is written in C++20 with Qt 6, and needs Visual Studio Build Tools, CMake and Qt 6.10. After a one-time setup, it takes one command to build and one to run. The [developer guide](native/README.md#build-from-source) has the steps, and explains [how it works](native/README.md#how-it-works).
 
 ## Third-party components
 

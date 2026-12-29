@@ -1,18 +1,20 @@
 # VMagic All Body: web prototype
 
-The original prototype. The [desktop app](../native/README.md) has replaced it and is where the work goes on; this one is kept for reference.
+> **This is the first prototype, kept for reference.** To use VMagic All Body, get the [desktop app](../README.md), which has replaced it.
 
 Full-body webcam tracking for VRM avatars in the browser. It tracks body, arms, legs, hands and fingers, plus head and facial expressions.
 
 ## Run
 
+From the root of the repository:
+
 ```powershell
 python -m http.server 8080 --bind 127.0.0.1 --directory web
 ```
 
-Open http://localhost:8080. The camera API only works over `localhost` or `https`. Click **Start webcam**, or pick a **Video file…** to test with a recording.
-
-Load your own avatar with **Open VRM…** or drag a `.vrm` onto the 3D view. VRM 0.x and 1.0 are both supported.
+1. Open http://localhost:8080. Browsers allow the camera only over `localhost` or `https`.
+2. Click **Start webcam**, or pick a **Video file…** to test with a recording.
+3. Load your own avatar with **Open VRM…**, or drag a `.vrm` onto the 3D view. VRM 0.x and 1.0 both work.
 
 ## Stack
 - **three.js 0.169** with **@pixiv/three-vrm 3.1** for rendering and the normalized humanoid rig

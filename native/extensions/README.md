@@ -1,8 +1,13 @@
 # Making extensions for VMagic All Body
 
-An extension is a separate program that works with [VMagic All Body](../../README.md), the webcam motion capture app for VRM avatars, or a set of [themes](THEMES.md), which need no program. A program can read the avatar's pose, move the avatar, and use the app's controls. It can be written in any language that can open a WebSocket.
+There are two kinds of extension for [VMagic All Body](../../README.md), the webcam motion capture app for VRM avatars:
 
-- **[THEMES.md](THEMES.md):** making themes. The rest of this page is about programs.
+- **A program** that reads the avatar's pose, moves the avatar, or uses the app's controls. It can be written in any language that can open a WebSocket. This page is about programs.
+- **A set of themes** that change how the app looks. They need no program. See [Making themes](THEMES.md).
+
+**On this page:** [Try an example](#try-an-example) · [Make your own](#make-your-own) · [Pack it](#pack-it) · [Good to know](#good-to-know) · [License](#license)
+
+**What is in this folder:**
 - **[PROTOCOL.md](PROTOCOL.md):** every message, bone name and limit.
 - **[examples/](examples/):** two small extensions in Python to start from.
 - **[python/vmab.py](python/vmab.py):** connects a Python program to the app. It needs only Python 3.9 or newer.
@@ -34,6 +39,7 @@ You can change the program and start it again as often as you like. The details 
 1. **Copy an example** into a folder of your own, with `vmab.py` beside its script.
 2. **Edit `manifest.json`.** At least the `id`, `name`, `author`, `description`, `permissions` and `run.program`. If you use the schema, correct the path in `$schema`.
 3. **Load the folder** in the app and run your program as above.
+4. **[Pack it](#pack-it)** when it works, to share it.
 
 ### The manifest
 

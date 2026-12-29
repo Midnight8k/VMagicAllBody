@@ -1,18 +1,28 @@
 # AI control: the MCP server of VMagic All Body
 
-Lets Claude, Codex and other AI assistants use [VMagic All Body](../../../README.md) for you, over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). You can then ask for things like "make my avatar wave", "why is my left hand not tracked?" or "set everything up for sitting at my desk".
+Lets Claude, Codex and other AI assistants use [VMagic All Body](../../../README.md) for you, over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), a common way for AI assistants to use other programs. You can then ask for things like "make my avatar wave", "why is my left hand not tracked?" or "set everything up for sitting at my desk".
 
 **It works beside an MCP server for OBS,** so one assistant can run your avatar and your scenes together. See [Together with OBS](#together-with-obs).
 
-It is an extension: it comes with the app's store, and nothing is running or listening until you install it.
+It is an extension in the app's store. Nothing is running or listening until you install it.
+
+- [Set it up](#set-it-up)
+- [What an assistant can do](#what-an-assistant-can-do) and [what it can't do](#what-it-cant-do)
+- [Together with OBS](#together-with-obs)
+- [Safety](#safety)
+- [If it doesn't connect](#if-it-doesnt-connect)
+- [How it works](#how-it-works), for developers
 
 ## Set it up
 
 1. In the app, open **Store**, install **AI control** and agree to what it asks for.
 2. Open **Extensions → Details** on its card and press **Generate key**.
-3. A window opens with the instructions for **Claude Code**, the **Code tab of the Claude app**, **Claude Desktop**, **Codex** and other programs. Each command or piece of a settings file has a **Copy** button that fills in your key.
+3. A window opens with the instructions for your assistant. Follow them. Each **Copy** button fills in your key.
+4. Start a new session in the assistant, and ask it for something.
 
 **Show setup instructions** opens that window again. **Generate key** makes a new key, and the old one stops working at once.
+
+This is how each assistant connects. The window has the exact steps:
 
 | Assistant | How it connects |
 |---|---|
@@ -20,7 +30,6 @@ It is an extension: it comes with the app's store, and nothing is running or lis
 | Codex: command line, editor extension and app | HTTP, in `%USERPROFILE%\.codex\config.toml` |
 | Claude Desktop | Starts `vmab_mcp.exe --stdio`, which passes everything on to the running extension |
 
-The app has to be running, with the extension on. If it isn't, the assistant is told so.
 
 ## What an assistant can do
 
@@ -49,7 +58,6 @@ An assistant can use several MCP servers at once. Add one for OBS beside this on
 ## What it can't do
 
 - **Control OBS.** That takes an MCP server for OBS.
-
 - **See you.** Pictures show only the avatar or the skeleton, never the camera image. An OBS server may show the assistant your scenes, camera included.
 - **Install or allow extensions.** The app still asks you.
 - **Change itself,** or make its own key.
@@ -62,6 +70,13 @@ An assistant can use several MCP servers at once. Add one for OBS beside this on
 - **No web pages:** a request that comes from a browser page is refused, even with the key.
 - **The key stays hidden** in the instructions until you turn on **Show the key**, in case the window is on your stream.
 - **An assistant can start your camera or microphone** when it uses those tools. Decide in the assistant which tools it may use without asking you.
+
+## If it doesn't connect
+
+- **Is the app running,** with **AI control** switched on under **Extensions**? Both are needed.
+- **Did you generate a new key?** The old one stopped working. Follow the instructions again with the new one.
+- **Did you change the port?** The assistant needs the new address. **Show setup instructions** has it.
+- **Did you only just add it?** Start a new session in the assistant.
 
 ## How it works
 

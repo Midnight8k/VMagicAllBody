@@ -1,6 +1,25 @@
 # VMagic All Body extensions: design
 
-**Status:** all three steps of the [build plan](#10-build-plan) are built (26 December 2026), and so are [themes and the store](#13-themes-and-the-store) (27 December 2026). They were first released in version 0.3.0 (28 December 2026). The design was written against version 0.2.0. Authors should start with [the guide](../native/extensions/README.md) and [the protocol reference](../native/extensions/PROTOCOL.md).
+How extensions, themes and the store work, and why they are built this way. It is for people who change the app itself.
+
+**To make an extension,** read [the guide](../native/extensions/README.md) and [the protocol reference](../native/extensions/PROTOCOL.md) instead.
+
+**Status:** everything here is built and was first released in version 0.3.0 (28 December 2026), apart from what is named as left out or as a later idea. Managing the whole app (`app.manage`) and AI control followed in 0.4.0. The text was first written as a plan against version 0.2.0, so some parts still read like one.
+
+**Contents**
+1. [Scope](#1-scope)
+2. [How it fits together](#2-how-it-fits-together)
+3. [The package](#3-the-package)
+4. [Installing and running](#4-installing-and-running)
+5. [The protocol](#5-the-protocol)
+6. [Blending with the tracking](#6-blending-with-the-tracking)
+7. [Permissions and safety](#7-permissions-and-safety)
+8. [The Extensions page](#8-the-extensions-page)
+9. [For extension authors](#9-for-extension-authors)
+10. [Build plan](#10-build-plan)
+11. [Risks](#11-risks)
+12. [License](#12-license)
+13. [Themes and the store](#13-themes-and-the-store)
 
 An extension is a separate program that VMagic All Body installs, starts and stops. It talks to the app over a local WebSocket: it can read the avatar's pose, change it, and use a few of the app's controls.
 
@@ -341,7 +360,7 @@ It is added last in the settings: `kSettingsPageKey` remembers pages by number, 
 
 An extension's failure appears on its card, not in the red error bar, which is for the app's own problems. The bar is used only if the extension channel itself can't start.
 
-The page is its own class that `MainWindow::buildSettings` adds, because `MainWindow.cpp` is already about 1,600 lines. A sixth tab may not fit at the 340 px minimum width, so it needs checking in all five languages.
+The page is its own class that `MainWindow::buildSettings` adds, because `MainWindow.cpp` is already about 1,600 lines. A sixth tab may not fit at the 340 px minimum width, so it needs checking in every language.
 
 ## 9. For extension authors
 
