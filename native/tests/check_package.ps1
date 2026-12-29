@@ -48,7 +48,9 @@ Invoke-Packaged 'extension package check' @('--check-extension', $extension) { p
 Remove-Item -LiteralPath $extension
 # What the store offers can be installed.
 $store = @(Get-ChildItem -LiteralPath (Join-Path $App 'store') -Filter '*.vmabext' -ErrorAction SilentlyContinue)
-$results['the store has the themes'] = if ($store.Name -contains 'theme-installer.vmabext') { 'PASS' } else { 'FAIL (theme-installer.vmabext is missing)' }
+foreach ($name in 'theme-installer.vmabext', 'mcp-server.vmabext') {
+    $results["the store has $name"] = if ($store.Name -contains $name) { 'PASS' } else { 'FAIL (missing)' }
+}
 foreach ($file in $store) {
     Invoke-Packaged "store: $($file.Name)" @('--check-extension', $file.FullName) { param($o) $o -match 'valid extension' }
 }

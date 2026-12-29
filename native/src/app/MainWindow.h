@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/AppControl.h"
 #include "audio/VoiceAnalyzer.h"
 #include "solver/AvatarSolver.h"
 #include "solver/HumanoidRig.h"
@@ -7,6 +8,8 @@
 #include "tracking/TrackingTypes.h"
 
 #include <QElapsedTimer>
+#include <QImage>
+#include <QJsonObject>
 #include <QMainWindow>
 #include <QMediaCaptureSession>
 #include <QMediaDevices>
@@ -135,6 +138,22 @@ private:
     void pushImageCorrection();
     void checkUpsideDown(const TrackingFrame &frame);
 
+    // For extensions that may manage the app (MainWindowRequests.cpp; the requests are in PROTOCOL.md).
+    void addWindowSettings(); // those without a control of their own in the settings pages
+    // Carries out one request of the extension `id`. Throws AppControl::Problem if it cannot.
+    QJsonObject carryOut(const QString &id, const QString &name, const QJsonObject &arguments);
+    QJsonObject statusForExtensions() const;
+    QJsonObject openAvatarFor(const QJsonObject &arguments);
+    QJsonObject arrangeAvatarWindow(const QJsonObject &arguments);
+    QJsonObject turnView(const QJsonObject &arguments);
+    QJsonObject takePicture(const QJsonObject &arguments);
+    QJsonObject extensionsForExtensions() const;
+    QJsonObject changeExtension(const QString &asking, const QJsonObject &arguments);
+    void openWindowFor(const QJsonObject &arguments);
+    void resetFor(const QJsonObject &arguments);
+    void setBackground(const QColor &colour);
+
+    AppControl m_control;
     HumanoidRig m_rig;
     AvatarSolver m_solver = AvatarSolver(m_rig); // declared after m_rig, which it references
     SolverOptions m_solverOptions;

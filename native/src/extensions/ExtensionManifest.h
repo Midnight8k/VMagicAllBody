@@ -16,6 +16,7 @@ enum class ExtensionPermission {
     PoseRead = 0x1,   // "pose.read": see the avatar's pose and expressions
     PoseWrite = 0x2,  // "pose.write": move the avatar and change its expressions
     AppControl = 0x4, // "app.control": body mode, hand tracking, calibration
+    AppManage = 0x8,  // "app.manage": every control of the app (AppControl), and pictures of the avatar
 };
 Q_DECLARE_FLAGS(ExtensionPermissions, ExtensionPermission)
 Q_DECLARE_OPERATORS_FOR_FLAGS(ExtensionPermissions)

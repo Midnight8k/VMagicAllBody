@@ -14,6 +14,8 @@
 // Moves the camera like the mouse does: arrow keys turn it around the avatar, plus and minus zoom, Page Up and
 // Page Down move it up and down, Home resets it. Returns false for any other key.
 bool moveCameraByKey(CameraControl &camera, int key, float avatarHeight);
+// The same camera within what the mouse and the keys can reach.
+CameraControl withinReach(CameraControl camera, float avatarHeight);
 
 // Renders the user's VRM driven by the solved rig. Left-drag orbits, right-drag moves the view up
 // and down, the wheel zooms; for the keyboard see moveCameraByKey().
@@ -37,6 +39,8 @@ public:
     void setBackgroundColor(const QColor &colour);
     QColor backgroundColor() const { return m_background; }
     void resetCamera();
+    CameraControl camera() const { return m_camera; }
+    void setCamera(const CameraControl &camera);
 
 signals:
     void renderFailed(const QString &message);

@@ -380,6 +380,10 @@
             <translation>Mover para baixo</translation>
         </message>
         <message>
+            <source>Use the whole app for you: camera, microphone, avatar files, every setting and your other extensions, and see pictures of your avatar</source>
+            <translation>Usar todo o aplicativo por você: câmera, microfone, arquivos de avatar, todas as configurações e suas outras extensões, e ver imagens do seu avatar</translation>
+        </message>
+        <message>
             <source>Where two extensions move the same part of the avatar, the one higher in the list wins.</source>
             <translation>Quando duas extensões movem a mesma parte do avatar, vale a que está mais acima na lista.</translation>
         </message>
@@ -474,6 +478,29 @@
         <message>
             <source>Themes: %1. Choose one in the store or under Appearance.</source>
             <translation>Temas: %1. Escolha um na loja ou em Aparência.</translation>
+        </message>
+    </context>
+    <context>
+        <name>GuideDialog</name>
+        <message>
+            <source>From the extension %1</source>
+            <translation>Da extensão %1</translation>
+        </message>
+        <message>
+            <source>Show the key</source>
+            <translation>Mostrar a chave</translation>
+        </message>
+        <message>
+            <source>Copy works without showing it. Keep it hidden while you stream.</source>
+            <translation>Copiar funciona sem mostrá-la. Mantenha-a oculta enquanto transmite.</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Copiar</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation>Copiado</translation>
         </message>
     </context>
     <context>
@@ -1227,6 +1254,10 @@ pose %3 ms · mãos %4 ms · rosto %5 ms</translation>
         <message>
             <source>Themes and other extras for the app.</source>
             <translation>Temas e outros extras para o aplicativo.</translation>
+        </message>
+        <message>
+            <source>Standard</source>
+            <translation>Padrão</translation>
         </message>
     </context>
     <context>

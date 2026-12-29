@@ -31,6 +31,8 @@ ExtensionServer::ExtensionServer(QObject *parent)
     connect(m_hub, &ExtensionHub::connectedChanged, this, &ExtensionServer::connectedChanged);
     connect(m_hub, &ExtensionHub::unresponsive, this, &ExtensionServer::unresponsive);
     connect(m_hub, &ExtensionHub::statusReported, this, &ExtensionServer::statusReported);
+    connect(m_hub, &ExtensionHub::guideOffered, this, &ExtensionServer::guideOffered);
+    connect(m_hub, &ExtensionHub::requested, this, &ExtensionServer::onRequest);
     m_thread.setObjectName(QStringLiteral("extensions"));
     m_thread.start();
 }
@@ -81,6 +83,13 @@ void ExtensionServer::setHeartbeat(std::chrono::milliseconds every, std::chrono:
 void ExtensionServer::removeExtension(const QString &id)
 {
     QMetaObject::invokeMethod(m_hub, [hub = m_hub, id] { hub->removeExtension(id); });
+}
+
+void ExtensionServer::onRequest(quint64 ticket, const QString &id, const QString &name, const QJsonObject &arguments)
+{
+    const ExtensionAnswer answer = m_requestHandler ? m_requestHandler(id, name, arguments)
+                                                    : ExtensionAnswer{{}, QStringLiteral("the app cannot do this now")};
+    QMetaObject::invokeMethod(m_hub, [hub = m_hub, ticket, answer] { hub->answer(ticket, answer); });
 }
 
 void ExtensionServer::setLanguage(const QString &code)

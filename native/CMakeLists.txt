@@ -4,7 +4,7 @@ if(POLICY CMP0177)
 endif()
 
 project(VMagicAllBody
-    VERSION 0.3.0
+    VERSION 0.4.0
     LANGUAGES C CXX
 )
 
@@ -57,6 +57,8 @@ target_compile_definitions(vmab_miniz
 qt_add_library(vmab_core STATIC
     src/app/Accessibility.cpp
     src/app/Accessibility.h
+    src/app/AppControl.cpp
+    src/app/AppControl.h
     src/app/AppearanceDialog.cpp
     src/app/AppearanceDialog.h
     src/app/AvatarView.cpp
@@ -81,6 +83,7 @@ qt_add_library(vmab_core STATIC
     src/app/LookPainter.h
     src/app/MainWindow.cpp
     src/app/MainWindow.h
+    src/app/MainWindowRequests.cpp
     src/app/ModernStyle.cpp
     src/app/ModernStyle.h
     src/app/RemoteControl.cpp
@@ -112,6 +115,8 @@ qt_add_library(vmab_core STATIC
     src/avatar/SpringBones.h
     src/avatar/VrmAvatar.cpp
     src/avatar/VrmAvatar.h
+    src/extensions/ExtensionGuide.cpp
+    src/extensions/ExtensionGuide.h
     src/extensions/ExtensionHub.cpp
     src/extensions/ExtensionHub.h
     src/extensions/ExtensionLayer.cpp
@@ -128,6 +133,8 @@ qt_add_library(vmab_core STATIC
     src/extensions/ExtensionServer.h
     src/extensions/ExtensionsPage.cpp
     src/extensions/ExtensionsPage.h
+    src/extensions/GuideDialog.cpp
+    src/extensions/GuideDialog.h
     src/extensions/ManifestFields.cpp
     src/extensions/ManifestFields.h
     src/extensions/StoreDialog.cpp
@@ -300,7 +307,7 @@ set(VMAB_MODELS
     "${CMAKE_CURRENT_SOURCE_DIR}/models/face_landmarks.onnx"
     "${CMAKE_CURRENT_SOURCE_DIR}/models/face_blendshapes.onnx"
 )
-# The store inside the app: each folder in store/ becomes a package that can be installed from there.
+# The store inside the app: packages that can be installed from there. Theme installer has only files.
 file(GLOB_RECURSE VMAB_THEME_INSTALLER_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/store/theme-installer/*")
 set(VMAB_THEME_INSTALLER "${CMAKE_CURRENT_BINARY_DIR}/store/theme-installer.vmabext")
 add_custom_command(OUTPUT "${VMAB_THEME_INSTALLER}"
@@ -310,7 +317,33 @@ add_custom_command(OUTPUT "${VMAB_THEME_INSTALLER}"
     DEPENDS ${VMAB_THEME_INSTALLER_FILES}
     VERBATIM
 )
-add_custom_target(vmab_store ALL DEPENDS "${VMAB_THEME_INSTALLER}")
+# AI control is a program: extensions/mcp-server, made with the C# compiler that comes with Windows.
+set(VMAB_CSC "$ENV{SystemRoot}/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
+cmake_path(NORMAL_PATH VMAB_CSC)
+if(NOT EXISTS "${VMAB_CSC}")
+    message(FATAL_ERROR "The C# compiler of .NET Framework 4 was not found: ${VMAB_CSC}")
+endif()
+set(VMAB_MCP_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/extensions/mcp-server")
+file(GLOB VMAB_MCP_FILES CONFIGURE_DEPENDS "${VMAB_MCP_SOURCE}/src/*.cs" "${VMAB_MCP_SOURCE}/src/*.json")
+set(VMAB_MCP_CODE ${VMAB_MCP_FILES})
+list(FILTER VMAB_MCP_CODE INCLUDE REGEX "\\.cs$")
+list(TRANSFORM VMAB_MCP_CODE REPLACE "/" "\\\\")
+set(VMAB_MCP_STAGE "${CMAKE_CURRENT_BINARY_DIR}/mcp-server")
+set(VMAB_MCP_SERVER "${CMAKE_CURRENT_BINARY_DIR}/store/mcp-server.vmabext")
+add_custom_command(OUTPUT "${VMAB_MCP_SERVER}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${VMAB_MCP_STAGE}" "${CMAKE_CURRENT_BINARY_DIR}/store"
+    COMMAND "${VMAB_CSC}" /nologo /codepage:65001 /optimize+ /warnaserror+ /target:exe /platform:anycpu
+        /reference:System.Web.Extensions.dll /reference:System.Security.dll
+        "/resource:${VMAB_MCP_SOURCE}/src/tools.json,tools.json" "/resource:${VMAB_MCP_SOURCE}/src/texts.json,texts.json"
+        "/out:${VMAB_MCP_STAGE}/vmab_mcp.exe" ${VMAB_MCP_CODE}
+    COMMAND "${CMAKE_COMMAND}" -E copy "${VMAB_MCP_SOURCE}/manifest.json" "${VMAB_MCP_SOURCE}/icon.png"
+        "${CMAKE_CURRENT_SOURCE_DIR}/extensions/LICENSE" "${VMAB_MCP_STAGE}"
+    COMMAND "${CMAKE_COMMAND}" -E chdir "${VMAB_MCP_STAGE}"
+        "${CMAKE_COMMAND}" -E tar cf "${VMAB_MCP_SERVER}" --format=zip manifest.json icon.png LICENSE vmab_mcp.exe
+    DEPENDS ${VMAB_MCP_FILES} "${VMAB_MCP_SOURCE}/manifest.json" "${VMAB_MCP_SOURCE}/icon.png" "${CMAKE_CURRENT_SOURCE_DIR}/extensions/LICENSE"
+    VERBATIM
+)
+add_custom_target(vmab_store ALL DEPENDS "${VMAB_THEME_INSTALLER}" "${VMAB_MCP_SERVER}")
 add_dependencies(VMagicAllBody vmab_store)
 
 add_custom_command(TARGET VMagicAllBody POST_BUILD
@@ -343,7 +376,7 @@ install(FILES "${VMAB_DML_DLL}"
 install(FILES ${VMAB_MODELS}
     DESTINATION ${CMAKE_INSTALL_BINDIR}/models
 )
-install(FILES "${VMAB_THEME_INSTALLER}"
+install(FILES "${VMAB_THEME_INSTALLER}" "${VMAB_MCP_SERVER}"
     DESTINATION ${CMAKE_INSTALL_BINDIR}/store
 )
 # License texts of everything shipped in the folder.

@@ -2,6 +2,7 @@
 // The real camera and microphone are never opened: frames and sound are played into the window instead.
 #include "TestSupport.h"
 
+#include "app/AppControl.h"
 #include "app/AppearanceDialog.h"
 #include "app/AvatarView.h"
 #include "app/AvatarWindow.h"
@@ -15,6 +16,7 @@
 #include "audio/MicrophoneInput.h"
 #include "extensions/ExtensionManager.h"
 #include "extensions/ExtensionServer.h"
+#include "extensions/StoreDialog.h"
 #include "output/VmcSender.h"
 
 #include <QAccessible>
@@ -32,6 +34,7 @@
 #include <QMimeData>
 #include <QNetworkDatagram>
 #include <QProgressBar>
+#include <QRegularExpression>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSettings>
@@ -89,6 +92,15 @@ private slots:
     void showsErrorsUntilTheyAreGone();
     void sendsVmc();
     void extensionsMoveTheAvatar();
+    void extensionsUseEverySetting();
+    void extensionsChangeSettings();
+    void extensionsSeeTheStatus();
+    void extensionsOpenAvatars();
+    void extensionsArrangeTheAvatar();
+    void extensionsManageExtensions();
+    void extensionsOpenWindows();
+    void refusesBadRequests_data();
+    void refusesBadRequests();
     void movesTheMouthWithTheVoice();
     void calibratesVowels();
     void restoresTheSettings();
@@ -112,6 +124,20 @@ private:
         return glb.save(m_dir, QString::fromLatin1(name));
     }
     void answerMessageBox(const QString &buttonText);
+    // What an extension that may manage the app gets for a request.
+    const QJsonObject request(const char *name, const QJsonObject &arguments = {})
+    {
+        return m_window->carryOut(QStringLiteral("com.example.manager"), QString::fromLatin1(name), arguments);
+    }
+    QString refusal(const char *name, const QJsonObject &arguments = {}) // its code; empty if there is none
+    {
+        try {
+            request(name, arguments);
+        } catch (const AppControl::Problem &problem) {
+            return problem.text.isEmpty() ? QStringLiteral("no text") : QString::fromLatin1(problem.code);
+        }
+        return {};
+    }
 
     QTemporaryDir m_dir;
     std::unique_ptr<MainWindow> m_window;
@@ -766,6 +792,197 @@ void MainWindowTest::extensionsMoveTheAvatar()
     extension.abort(); // as if it had crashed: back to the tracked pose long before the hold ends
     QTRY_VERIFY_WITH_TIMEOUT(turn() < 0.05f, 1500);
     QTRY_COMPARE(joySent(), 0.0f);
+}
+
+// ------------------------------------------------------------------ extensions that manage the app
+
+void MainWindowTest::extensionsUseEverySetting()
+{
+    const QJsonArray settings = request("getSettings")["settings"].toArray();
+    QStringList keys, labels;
+    for (const QJsonValue &setting : settings) {
+        labels << setting["label"].toString();
+        const QString key = setting["key"].toString();
+        QVERIFY2(QRegularExpression(QStringLiteral("^[a-z][A-Za-z]+\\.[a-z][A-Za-z]+$")).match(key).hasMatch(), qPrintable(key));
+        QVERIFY2(!keys.contains(key), qPrintable(key));
+        keys << key;
+        QVERIFY2(!setting["help"].toString().isEmpty(), qPrintable(key));
+        if (setting["type"].toString() != QLatin1String("choice"))
+            continue;
+        QStringList values;
+        for (const QJsonValue &option : setting["options"].toArray())
+            values << option["value"].toString();
+        QVERIFY2(setting["value"].isNull() || values.contains(setting["value"].toString()), qPrintable(key));
+    }
+    // Every control on the settings pages that keeps a value can be reached: a new one must be added too.
+    const QStringList other{QStringLiteral("Full body"), QStringLiteral("Seated"), // tracking.bodyMode and
+                            QStringLiteral("Track arms and hands"),                // tracking.seatedHands
+                            QStringLiteral("Developer tools")};                    // only for people who make extensions
+    int controls = 0;
+    const QWidget *pages = m_window->m_settingsTabs->parentWidget();
+    for (const QWidget *w : pages->findChildren<QWidget *>()) {
+        const auto *button = qobject_cast<const QAbstractButton *>(w);
+        if (!(button && button->isCheckable()) && !qobject_cast<const QSlider *>(w) && !qobject_cast<const QComboBox *>(w) && !qobject_cast<const QSpinBox *>(w))
+            continue;
+        const QString name = QAccessible::queryAccessibleInterface(const_cast<QWidget *>(w))->text(QAccessible::Name);
+        ++controls;
+        QVERIFY2(labels.contains(name) || other.contains(name), qPrintable(name));
+    }
+    QVERIFY(controls > 25);
+}
+
+void MainWindowTest::extensionsChangeSettings()
+{
+    const auto value = [this](const char *key) {
+        for (const QJsonValue &setting : request("getSettings")["settings"].toArray()) {
+            if (setting["key"].toString() == QLatin1String(key))
+                return setting["value"];
+        }
+        return QJsonValue(QJsonValue::Undefined);
+    };
+    const auto change = [this](const QJsonObject &values) { return request("setSettings", {{"values", values}})["values"].toObject(); };
+    const QJsonObject wanted{{"tracking.bodyMode", "seated"},      {"tracking.seatedHands", false},   {"tracking.smoothing", 70},
+                             {"face.glasses", true},               {"idle.breathing", false},         {"avatar.background", "#102030"},
+                             {"avatarWindow.seeThrough", false},   {"avatarWindow.alwaysOnTop", false}, {"appearance.lightOrDark", "dark"},
+                             {"appearance.highContrast", true},    {"appearance.textSize", "150"},    {"appearance.language", "fr"},
+                             {"output.vmcPort", 40000}};
+    QJsonObject before;
+    for (const QString &key : wanted.keys())
+        before.insert(key, value(key.toLatin1()));
+    QCOMPARE(change(wanted), wanted);
+    QCOMPARE(m_window->m_solverOptions.bodyMode, BodyMode::Seated);
+    QVERIFY(!m_window->m_solverOptions.seatedHands);
+    QVERIFY(m_window->m_solverOptions.glasses);
+    QVERIFY(!m_window->m_idleOptions.breathing);
+    QCOMPARE(m_window->m_avatarView->backgroundColor(), QColor(0x10, 0x20, 0x30));
+    QVERIFY(Theme::instance().highContrastPreference());
+    QCOMPARE(savedUiLanguage(), QStringLiteral("fr"));
+    QCOMPARE(m_window->m_vmcPortSpin->value(), 40000);
+    QCOMPARE(change(before), before);
+    QVERIFY(savedUiLanguage().isEmpty());
+
+    // One wrong value, and nothing changes.
+    QCOMPARE(refusal("setSettings", {{"values", QJsonObject{{"face.glasses", !before["face.glasses"].toBool()}, {"tracking.smoothing", 101}}}}),
+             QStringLiteral("bad_value"));
+    QCOMPARE(value("face.glasses"), before["face.glasses"]);
+    QCOMPARE(refusal("setSettings", {{"values", QJsonObject{{"appearance.font", "No Such Font"}}}}), QStringLiteral("failed"));
+}
+
+void MainWindowTest::extensionsSeeTheStatus()
+{
+    QVERIFY(m_window->openAvatar(avatarFile("status.vrm"), MainWindow::RememberAvatar::No));
+    const QJsonObject status = request("getStatus");
+    QCOMPARE(status["app"].toString(), QCoreApplication::applicationVersion());
+    QCOMPARE(status["camera"]["state"].toString(), QStringLiteral("stopped"));
+    QCOMPARE(status["avatar"]["loaded"].toBool(), true);
+    QVERIFY(status["avatar"]["description"].toString().contains(QLatin1String("Test Avatar")));
+    QCOMPARE(status["avatarWindow"]["shown"].toBool(true), false);
+    QCOMPARE(status["tracking"]["parts"].toObject().size(), kGateCount);
+    QVERIFY(status["problems"].toArray().isEmpty());
+    // Switching the camera off when it is off is fine. On would open the real one.
+    QCOMPARE(request("setCamera", {{"on", false}})["camera"]["state"].toString(), QStringLiteral("stopped"));
+    QCOMPARE(request("calibrate")["face"].toBool(true), false); // nobody there
+}
+
+void MainWindowTest::extensionsOpenAvatars()
+{
+    const QString path = avatarFile("asked.vrm");
+    const QJsonObject avatar = request("openAvatar", {{"path", QDir::toNativeSeparators(path)}});
+    QVERIFY(avatar["loaded"].toBool());
+    QCOMPARE(QSettings().value(QStringLiteral("avatar/lastPath")).toString(), path);
+    QFile broken(m_dir.filePath(QStringLiteral("broken.vrm")));
+    QVERIFY(broken.open(QIODevice::WriteOnly) && broken.write("x") == 1);
+    broken.close();
+    QCOMPARE(refusal("openAvatar", {{"path", broken.fileName()}}), QStringLiteral("failed"));
+    QCOMPARE(refusal("openAvatar", {{"path", m_dir.filePath(QStringLiteral("missing.vrm"))}}), QStringLiteral("failed"));
+    // Looking at a network path would give the user's Windows login away.
+    for (const char *other : {"//example.com/share/a.vrm", R"(\\example.com\share\a.vrm)", "a.vrm", "C:/Windows/notepad.exe", ""})
+        QCOMPARE(refusal("openAvatar", {{"path", other}}), QStringLiteral("bad_value"));
+    QVERIFY(m_window->openAvatar(path, MainWindow::RememberAvatar::No)); // also clears the error
+}
+
+void MainWindowTest::extensionsArrangeTheAvatar()
+{
+    QVERIFY(m_window->openAvatar(avatarFile("arranged.vrm"), MainWindow::RememberAvatar::No));
+    const QJsonObject view = request("setView", {{"turn", 30}, {"zoom", 200}});
+    QCOMPARE(view["turn"].toDouble(), 30.0);
+    QCOMPARE(view["zoom"].toDouble(), 200.0);
+    QCOMPARE(m_window->m_avatarView->camera().yawDeg, 30.0f);
+    QCOMPARE(request("setView", {{"tilt", 10}})["turn"].toDouble(), 30.0); // the rest stays
+
+    const QJsonObject shown = request("setAvatarWindow", {{"show", true}, {"width", 400}, {"height", 500}});
+    QVERIFY(shown["shown"].toBool() && m_window->avatarPoppedOut());
+    QCOMPARE(m_window->m_avatarWindow->size(), QSize(400, 500));
+    QCOMPARE(refusal("setAvatarWindow", {{"x", 30000}}), QStringLiteral("bad_value"));
+    QCOMPARE(m_window->m_avatarWindow->size(), QSize(400, 500));
+    request("setView", {{"turn", -45}});
+    QCOMPARE(m_window->m_avatarWindow->camera().yawDeg, -45.0f);
+    request("reset", {{"what", "view"}});
+    QCOMPARE(m_window->m_avatarWindow->camera().yawDeg, 0.0f);
+    QVERIFY(!request("setAvatarWindow", {{"show", false}})["shown"].toBool(true));
+
+    const QJsonObject picture = request("getPicture", {{"size", 200}});
+    const QImage image = QImage::fromData(QByteArray::fromBase64(picture["png"].toString().toLatin1()));
+    QCOMPARE(std::max(image.width(), image.height()), 200);
+    QCOMPARE(image.width(), picture["width"].toInt());
+}
+
+void MainWindowTest::extensionsManageExtensions()
+{
+    QVERIFY(request("getExtensions")["extensions"].toArray().isEmpty()); // tst_extension_install has some
+    QCOMPARE(refusal("setExtension", {{"id", "com.example.gone"}, {"on", true}}), QStringLiteral("bad_value"));
+}
+
+void MainWindowTest::extensionsOpenWindows()
+{
+    bool appearance = false;
+    whenShown<AppearanceDialog>([&](AppearanceDialog *dialog) { appearance = true; dialog->close(); });
+    request("showWindow", {{"name", "appearance"}});
+    QVERIFY(!appearance); // the answer does not wait for the user
+    QTRY_VERIFY(appearance);
+    bool store = false;
+    whenShown<StoreDialog>([&](StoreDialog *dialog) { store = true; dialog->close(); });
+    request("showWindow", {{"name", "store"}});
+    QTRY_VERIFY(store);
+    QVERIFY(!m_window->m_mic->isRunning());
+    QCOMPARE(refusal("showWindow", {{"name", "vowelCalibration"}}), QStringLiteral("failed"));
+    QVERIFY(refusal("showWindow", {{"name", "main"}}).isEmpty());
+    Theme::instance().setHighContrastPreference(true);
+    request("reset", {{"what", "appearance"}});
+    QVERIFY(!Theme::instance().highContrastPreference());
+}
+
+void MainWindowTest::refusesBadRequests_data()
+{
+    QTest::addColumn<QByteArray>("name");
+    QTest::addColumn<QJsonObject>("arguments");
+    const auto row = [](const char *title, const char *name, const QJsonObject &arguments = {}) { QTest::newRow(title) << QByteArray(name) << arguments; };
+    row("unknown", "formatDisk");
+    row("no values", "setSettings");
+    row("unknown setting", "setSettings", {{"values", QJsonObject{{"nose.size", 1}}}});
+    row("toggle as number", "setSettings", {{"values", QJsonObject{{"face.happy", 1}}}});
+    row("half a step", "setSettings", {{"values", QJsonObject{{"tracking.smoothing", 1.5}}}});
+    row("unknown choice", "setSettings", {{"values", QJsonObject{{"tracking.bodyMode", "lying"}}}});
+    row("not a colour", "setSettings", {{"values", QJsonObject{{"avatar.background", "greenish"}}}});
+    row("long text", "setSettings", {{"values", QJsonObject{{"appearance.font", QString(501, QLatin1Char('x'))}}}});
+    row("camera without on", "setCamera");
+    row("camera maybe", "setCamera", {{"on", "maybe"}});
+    row("small window", "setAvatarWindow", {{"width", 10}});
+    row("steep view", "setView", {{"tilt", 81}});
+    row("zoom of text", "setView", {{"zoom", "a lot"}});
+    row("huge picture", "getPicture", {{"size", 5000}});
+    row("unknown window", "showWindow", {{"name", "kitchen"}});
+    row("package without path", "showWindow", {{"name", "installExtension"}});
+    row("unknown reset", "reset", {{"what", "everything"}});
+}
+
+void MainWindowTest::refusesBadRequests()
+{
+    QFETCH(const QByteArray, name);
+    QFETCH(const QJsonObject, arguments);
+    if (name == "setView")
+        QVERIFY(m_window->openAvatar(avatarFile("bad.vrm"), MainWindow::RememberAvatar::No));
+    QCOMPARE(refusal(name, arguments), QStringLiteral("bad_value"));
 }
 
 void MainWindowTest::movesTheMouthWithTheVoice()

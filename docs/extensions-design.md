@@ -209,7 +209,9 @@ Messages are JSON text with a `type`. Unknown fields are ignored on both sides. 
 | `setExpressions` | `values`, `mode`, `weight`, `holdMs` | `pose.write` |
 | `release` | none: lets go of everything it set | `pose.write` |
 | `command` | `name`: `setBodyMode`, `setHandTracking` or `calibrate`; `value` as in `RemoteControl` | `app.control` |
+| `request` | `name` and `arguments`: use any control of the app, see section 7. Answered with `result` | `app.manage` |
 | `status` | `level`: `ok`, `warning` or `error`; `text` up to 120 characters | none |
+| `guide` | Instructions for the user, after they pressed a button | none |
 
 ### App to extension
 
@@ -220,7 +222,7 @@ Messages are JSON text with a `type`. Unknown fields are ignored on both sides. 
 | `settings` | The user changed a setting (all values are sent) |
 | `action` | The user pressed one of its buttons. `key` says which |
 | `shutdown` | It should save and exit |
-| `ok`, `error` | Answers. Errors have a readable `message` and a fixed `code`: `bad_message`, `hello_required`, `unsupported_api`, `bad_token`, `already_connected`, `permission_denied`, `unknown_type`, `bad_value`, `rate_limited` or `message_too_large` |
+| `ok`, `error` | Answers. Errors have a readable `message` and a fixed `code`: `bad_message`, `hello_required`, `unsupported_api`, `bad_token`, `already_connected`, `permission_denied`, `unknown_type`, `bad_value`, `rate_limited`, `failed`, `not_asked` or `message_too_large` |
 
 ```json
 { "type": "pose", "stage": "tracked", "time": 1234.567,
@@ -301,12 +303,26 @@ Each `setPose` or `setExpressions` replaces what that extension sent before. Bon
 | `pose.read` | See your movements and facial expressions |
 | `pose.write` | Move your avatar and change its expressions |
 | `app.control` | Switch body mode and hand tracking, and calibrate |
+| `app.manage` | Use the whole app for you: camera, microphone, avatar files, every setting and your other extensions, and see pictures of your avatar |
 
 An extension gets only what is both in its manifest and approved.
 
 **What this protects against:** bugs, one extension interfering with another through the app, web pages, and permissions growing silently in an update.
 
 **What it does not:** a malicious extension. It runs with the user's own rights, so it can read files or open the camera without asking the app. Permissions limit what the app hands over, not what the program can do. The install dialog has to say this plainly, and the documentation must never call extensions sandboxed.
+
+### Managing the whole app
+
+`app.manage` came with 0.4.0, for the AI control extension (`native/extensions/mcp-server`). It is one permission rather than several, as an extension that can use every control could give itself the rest.
+
+- **Through the same controls:** `AppControl` lists each setting beside the control that the window shows for it. A change from outside therefore goes the same way as a click, and is saved and shown like one. A unit test fails if a control on the settings pages is not listed.
+- **All or nothing:** every value is checked before the first is changed.
+- **The user still answers** for installing and allowing extensions. An extension can't press its own buttons or switch itself off, so it can't act in the user's name.
+- **No camera images.** Pictures are of the avatar or the skeleton.
+- **No network paths:** merely looking at one sends the user's Windows login to that server.
+- **Guides only when asked:** `guide` opens a window, so it works only within 30 seconds after the user pressed a button of that extension. It is shown as plain text, with the name of the extension above it.
+
+**Why the MCP server is an extension** and not part of the app: most people don't need it, so nothing should listen for them. It also changes with MCP rather than with the app, and proves that the protocol is enough for such a thing.
 
 ### The existing Stream Deck channel
 
@@ -416,5 +432,7 @@ The first package is the **theme installer**, made from `native/store/theme-inst
 | Handwritten | `sketch`, `paper` | Hand-drawn interfaces such as PaperCSS, Wired Elements and Excalidraw. Font: Patrick Hand |
 | Windows 11 | `fluent`, `mica` | Sizes and colours of Microsoft's WinUI. Icons come from the PC's own Segoe Fluent Icons font, and the background is the user's wallpaper, blurred. No Microsoft font or picture is shipped |
 | OpenDyslexic | `flat`, `plain` | The OpenDyslexic font on calm colours |
+
+The second is **AI control**, a program: the MCP server from `native/extensions/mcp-server`. The app asks before installing it, like any other program.
 
 **An online list** could be added to the same window later. It would need a server, signed packages, and a way to report and withdraw them.

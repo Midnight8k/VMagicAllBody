@@ -39,6 +39,7 @@ public:
     void setHeartbeat(std::chrono::milliseconds every, std::chrono::milliseconds patience);
     void setLanguage(const QString &code) { m_language = code; }
     void setState(const ExtensionServer::AppState &state);
+    void answer(quint64 ticket, const ExtensionAnswer &answer); // to requested()
     // Asks every extension to exit and closes the port.
     void shutDown();
 
@@ -56,6 +57,9 @@ signals:
     void connectedChanged(const QString &id, bool connected);
     void unresponsive(const QString &id);
     void statusReported(const QString &id, ExtensionStatus level, const QString &text);
+    void guideOffered(const QString &id, const ExtensionGuide &guide);
+    // Something only the GUI thread can do. It must be answered with the same ticket.
+    void requested(quint64 ticket, const QString &id, const QString &name, const QJsonObject &arguments);
 
 private:
     struct Extension
@@ -74,6 +78,8 @@ private:
         qint64 rateWindowMs = 0;  // incoming messages are counted per second
         int messagesInWindow = 0;
         qint64 lastHeardMs = 0;   // any message, or the answer to a ping
+        std::optional<qint64> lastActionMs = std::nullopt; // when the user pressed one of its buttons
+        int waiting = 0;          // requests without an answer yet
     };
     struct Snapshot
     {
@@ -85,6 +91,7 @@ private:
     };
     // A refused message: goes back to the sender as an "error".
     struct Refusal { const char *code; QString message; };
+    struct Request { QWebSocket *socket; QJsonValue id; };
 
     void onNewConnection();
     void onMessage(QWebSocket *socket, const QString &text);
@@ -97,6 +104,8 @@ private:
     void reportStatus(const QString &id, const QJsonObject &message);
     void setPose(const QString &id, const QJsonObject &message);
     void setExpressions(const QString &id, const QJsonObject &message);
+    void request(QWebSocket *socket, Client &client, const QString &extension, const QJsonObject &message);
+    void offerGuide(const Client &client, const QString &extension, const QJsonObject &message);
 
     static BodyOverride readOffset(const QJsonObject &message);
     template <typename Value>
@@ -119,6 +128,8 @@ private:
     std::chrono::milliseconds m_heartbeatPatience;
     std::map<QWebSocket *, Client> m_clients;
     QHash<QString, Extension> m_extensions; // by token
+    std::map<quint64, Request> m_requests;  // waiting for an answer, by ticket
+    quint64 m_lastTicket = 0;
     QString m_language = QStringLiteral("en");
     ExtensionServer::AppState m_state;
 

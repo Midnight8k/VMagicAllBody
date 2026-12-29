@@ -8,7 +8,9 @@
 #include "extensions/ExtensionPackage.h"
 #include "extensions/ExtensionServer.h"
 #include "extensions/ExtensionsPage.h"
+#include "extensions/GuideDialog.h"
 
+#include <QClipboard>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
@@ -18,10 +20,13 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QTabBar>
 #include <QUrl>
 
 #include <chrono>
@@ -289,6 +294,8 @@ private slots:
     void pageMoves();
     void pageRemoves();
     void pageHasSettings();
+    void pageShowsGuides();
+    void guideFitsLargeText();
     void pageShowsProblems();
     void pageOfASecondCopy();
     void pageLoadsFolders();
@@ -1164,6 +1171,75 @@ void ExtensionInstallTest::pageHasSettings()
     QCOMPARE(control<QDoubleSpinBox>(next, QStringLiteral("Speed"))->value(), 1.25);
     QCOMPARE(control<QComboBox>(next, QStringLiteral("Hand"))->currentText(), QStringLiteral("Left"));
     QCOMPARE(control<QLineEdit>(next, QStringLiteral("Greeting"))->text(), QStringLiteral("hello"));
+}
+
+namespace {
+
+ExtensionGuide guideWith(const QString &secret)
+{
+    return {QStringLiteral("Connect"), QStringLiteral("With this key, others get in."), secret,
+            {{QStringLiteral("R&D"), {{QStringLiteral("Run <b>this</b>"), QStringLiteral("add --key ") + secret}, {QStringLiteral("Wait"), QString()}}},
+             {QStringLiteral("Other"), {{QStringLiteral("Address"), QString(300, QLatin1Char('W'))}}}}};
+}
+
+} // namespace
+
+void ExtensionInstallTest::pageShowsGuides()
+{
+    App app;
+    ExtensionsPage page(*app.manager, *app.server, QStringLiteral("en"));
+    page.show();
+    VERIFY_INSTALLED(app, probeManifest());
+    const QString secret = QStringLiteral("secret-0123");
+    emit app.server->guideOffered(QStringLiteral("com.example.gone"), guideWith(secret));
+    QVERIFY(page.findChildren<GuideDialog *>().isEmpty());
+    emit app.server->guideOffered(kId, guideWith(secret));
+    auto *dialog = page.findChild<GuideDialog *>();
+    QVERIFY(dialog && dialog->isVisible() && !dialog->isModal());
+    QCOMPARE(dialog->windowTitle(), QStringLiteral("Connect"));
+    QVERIFY(shows(*dialog, QStringLiteral("From the extension Probe")));
+    QVERIFY(shows(*dialog, QStringLiteral("1. Run <b>this</b>"))); // as written, not as HTML
+
+    // The key is hidden until the user wants to see it, but copied all the same.
+    const QPlainTextEdit *code = nullptr; // of the page in front
+    for (const QPlainTextEdit *box : dialog->findChildren<QPlainTextEdit *>())
+        code = box->isVisible() ? box : code;
+    QVERIFY(code);
+    QVERIFY(!code->toPlainText().contains(secret));
+    button(*dialog, "Copy")->click();
+    QCOMPARE(QGuiApplication::clipboard()->text(), QStringLiteral("add --key ") + secret);
+    QVERIFY(button(*dialog, "Copied"));
+    auto *show = control<ToggleSwitch>(*dialog, QStringLiteral("Show the key"));
+    show->click();
+    QCOMPARE(code->toPlainText(), QStringLiteral("add --key ") + secret);
+    show->click();
+    QVERIFY(!code->toPlainText().contains(secret));
+
+    auto *tabs = dialog->findChild<QTabBar *>();
+    QCOMPARE(tabs->count(), 2);
+    tabs->setCurrentIndex(1);
+    QVERIFY(!code->isVisible());
+    // A newer guide takes the place of the older one, whose key may no longer work.
+    emit app.server->guideOffered(kId, guideWith(QStringLiteral("another-key")));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QCOMPARE(page.findChildren<GuideDialog *>().size(), 1);
+}
+
+void ExtensionInstallTest::guideFitsLargeText()
+{
+    const auto usual = qScopeGuard([] { Theme::instance().setTextSizePreference(0); });
+    Theme::instance().setTextSizePreference(Theme::kMaxTextSize);
+    GuideDialog dialog(guideWith(QStringLiteral("secret-0123")), QStringLiteral("Probe"));
+    dialog.show();
+    dialog.resize(dialog.minimumSizeHint().expandedTo({480, 480}));
+    dialog.findChild<QTabBar *>()->setCurrentIndex(1);
+    QCoreApplication::processEvents();
+    for (const QScrollArea *scroll : dialog.findChildren<QScrollArea *>())
+        QVERIFY(!scroll->isVisible() || scroll->widget()->width() <= scroll->viewport()->width());
+    for (const QPlainTextEdit *code : dialog.findChildren<QPlainTextEdit *>()) { // every line of it is seen
+        if (code->isVisible())
+            QVERIFY(code->document()->size().height() > 1 && code->height() > 2 * code->fontMetrics().height());
+    }
 }
 
 void ExtensionInstallTest::pageShowsProblems()

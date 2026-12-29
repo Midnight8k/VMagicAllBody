@@ -249,7 +249,7 @@ void AvatarWindow::contextMenuEvent(QContextMenuEvent *event)
 
     QAction *onTop = menu.addAction(tr("Always on top"));
     onTop->setCheckable(true);
-    onTop->setChecked(windowFlags().testFlag(Qt::WindowStaysOnTopHint));
+    onTop->setChecked(alwaysOnTop());
     onTriggered(onTop, [this, onTopNow = !onTop->isChecked()] { setAlwaysOnTop(onTopNow); });
     onTriggered(menu.addAction(tr("Reset view")), [this] { resetView(); });
 
@@ -355,8 +355,18 @@ void AvatarWindow::setBackdropColour(const QColor &colour)
 void AvatarWindow::setAlwaysOnTop(bool on)
 {
     QSettings().setValue(kOnTopKey, on);
+    const bool wasVisible = isVisible();
     setWindowFlag(Qt::WindowStaysOnTopHint, on);
-    show(); // changing window flags hides the window
+    if (wasVisible)
+        show(); // changing window flags hides the window
+}
+
+void AvatarWindow::setCamera(const CameraControl &camera)
+{
+    if (!m_avatar)
+        return;
+    m_camera = withinReach(camera, m_avatar->height());
+    renderFrame();
 }
 
 void AvatarWindow::resetView()

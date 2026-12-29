@@ -2,6 +2,7 @@
 #include "TestSupport.h"
 
 #include "app/Theme.h"
+#include "extensions/ExtensionGuide.h"
 #include "extensions/ExtensionLayer.h"
 #include "extensions/ExtensionManifest.h"
 #include "extensions/ExtensionServer.h"
@@ -13,6 +14,7 @@
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTcpSocket>
+#include <QThread>
 #include <QWebSocket>
 
 #include <algorithm>
@@ -141,6 +143,11 @@ private slots:
     void carriesOutCommands();
     void tellsTheState();
     void reportsStatus();
+    void answersRequests();
+    void limitsRequests();
+    void offersGuides();
+    void refusesBadGuides_data();
+    void refusesBadGuides();
     void sendsPoses();
     void keepsToTheRate();
     void limitsMessages();
@@ -518,6 +525,136 @@ void ExtensionsTest::reportsStatus()
     QCOMPARE(reports[0].second, QStringLiteral("Two lines"));
     QCOMPARE(reports[1].first, ExtensionStatus::Warning);
     QCOMPARE(reports[2].first, ExtensionStatus::Error);
+}
+
+void ExtensionsTest::answersRequests()
+{
+    ExtensionServer server;
+    QVERIFY(server.start(nullptr));
+    const QString token = server.addExtension(manifest("a.manager", {"app.manage"}), ExtensionPermission::AppManage);
+    Extension manager(server.url());
+    QVERIFY(manager.greet(token));
+    const QJsonObject request{{"type", "request"}, {"name", "double"}, {"arguments", QJsonObject{{"n", 21}}}};
+    QCOMPARE(manager.ask(request)["type"].toString(), QStringLiteral("error")); // nobody carries it out
+
+    QString asking;
+    server.setRequestHandler([&](const QString &id, const QString &name, const QJsonObject &arguments) -> ExtensionAnswer {
+        asking = id;
+        if (name != QLatin1String("double"))
+            return {{}, QStringLiteral("cannot %1").arg(name), "bad_value"};
+        return {{{"n", 2 * arguments["n"].toInt()}}};
+    });
+    const QJsonObject answer = manager.ask(request);
+    QCOMPARE(answer["type"].toString(), QStringLiteral("result"));
+    QCOMPARE(answer["result"].toObject(), (QJsonObject{{"n", 42}}));
+    QCOMPARE(asking, QStringLiteral("a.manager"));
+    const QJsonObject refused = manager.ask({{"type", "request"}, {"name", "fly"}});
+    QCOMPARE(refused["code"].toString(), QStringLiteral("bad_value"));
+    QCOMPARE(refused["message"].toString(), QStringLiteral("cannot fly"));
+    QCOMPARE(manager.codeFor({{"type", "request"}, {"name", "double"}, {"arguments", 5}}), QStringLiteral("bad_value"));
+
+    manager.received.clear();
+    manager.send(request); // without an id nobody could tell which answer it is
+    QTRY_COMPARE(manager.all("error").size(), 1);
+    QCOMPARE(manager.all("error").first()["code"].toString(), QStringLiteral("bad_value"));
+
+    // Being allowed to switch modes is not enough.
+    Extension other(server.url());
+    QVERIFY(other.greet(server.addExtension(manifest(), ExtensionPermission::AppControl)));
+    QCOMPARE(other.codeFor(request), QStringLiteral("permission_denied"));
+}
+
+void ExtensionsTest::limitsRequests()
+{
+    ExtensionServer server;
+    QVERIFY(server.start(nullptr));
+    int done = 0;
+    Extension manager(server.url());
+    server.setRequestHandler([&](const QString &, const QString &, const QJsonObject &) -> ExtensionAnswer {
+        ++done;
+        if (done == 1)
+            QThread::msleep(300); // busy, while the others come in
+        return {};
+    });
+    QVERIFY(manager.greet(server.addExtension(manifest("a.manager", {"app.manage"}), ExtensionPermission::AppManage)));
+    for (int i = 1; i <= 20; ++i)
+        manager.send({{"type", "request"}, {"id", i}, {"name", "x"}});
+    QTRY_COMPARE(manager.all("result").size() + manager.all("error").size(), 20);
+    QCOMPARE(manager.all("error").size(), 4);
+    QCOMPARE(manager.all("error").first()["code"].toString(), QStringLiteral("rate_limited"));
+    QCOMPARE(done, 16);
+    QCOMPARE(manager.ask({{"type", "request"}, {"name", "x"}})["type"].toString(), QStringLiteral("result")); // room again
+}
+
+namespace {
+
+QJsonObject goodGuide()
+{
+    return {{"type", "guide"},
+            {"title", "Set it up"},
+            {"intro", "Do this."},
+            {"secret", "key-12345"},
+            {"pages", QJsonArray{QJsonObject{{"title", "One"},
+                                             {"steps", QJsonArray{QJsonObject{{"text", "Run"}, {"code", "run --key key-12345"}},
+                                                                  QJsonObject{{"text", "Wait"}}}}}}}};
+}
+
+} // namespace
+
+void ExtensionsTest::offersGuides()
+{
+    ExtensionServer server;
+    QVERIFY(server.start(nullptr));
+    QList<ExtensionGuide> guides;
+    connect(&server, &ExtensionServer::guideOffered, this, [&](const QString &, const ExtensionGuide &guide) { guides.append(guide); });
+    Extension extension(server.url());
+    QVERIFY(extension.greet(server.addExtension(manifest(), {})));
+    QCOMPARE(extension.codeFor(goodGuide()), QStringLiteral("not_asked")); // not whenever it likes
+    server.sendAction(QStringLiteral("com.example.wave"), QStringLiteral("test"));
+    QTRY_COMPARE(extension.all("action").size(), 1);
+    QCOMPARE(extension.codeFor(goodGuide()), QStringLiteral("ok"));
+    QTRY_COMPARE(guides.size(), 1);
+    QCOMPARE(guides[0].title, QStringLiteral("Set it up"));
+    QCOMPARE(guides[0].pages[0].steps.size(), 2);
+    const QString code = guides[0].pages[0].steps[0].code;
+    QCOMPARE(code, QStringLiteral("run --key key-12345"));
+    QCOMPARE(guides[0].hidden(code), QStringLiteral("run --key ") + QString(12, QChar(0x2022)));
+    QJsonObject bad = goodGuide();
+    bad.remove("title");
+    QCOMPARE(extension.codeFor(bad), QStringLiteral("bad_value"));
+    QCOMPARE(guides.size(), 1);
+}
+
+void ExtensionsTest::refusesBadGuides_data()
+{
+    QTest::addColumn<QJsonObject>("guide");
+    const auto row = [](const char *name, const QVariantList &path, const QJsonValue &value) {
+        QJsonObject guide = goodGuide();
+        setJson(guide, path, value);
+        QTest::newRow(name) << guide;
+    };
+    row("title of numbers", {"title"}, 5);
+    row("blank title", {"title"}, " ");
+    row("long title", {"title"}, QString(81, QLatin1Char('x')));
+    row("long intro", {"intro"}, QString(1001, QLatin1Char('x')));
+    row("short secret", {"secret"}, "abc");
+    row("no pages", {"pages"}, QJsonArray());
+    row("page without steps", {"pages", 0, "steps"}, QJsonArray());
+    row("step without text", {"pages", 0, "steps", 0, "text"}, "");
+    row("long code", {"pages", 0, "steps", 0, "code"}, QString(4001, QLatin1Char('x')));
+    QJsonArray many;
+    for (int i = 0; i < 21; ++i)
+        many.append(QJsonObject{{"text", "x"}});
+    row("too many steps", {"pages", 0, "steps"}, many);
+}
+
+void ExtensionsTest::refusesBadGuides()
+{
+    QFETCH(const QJsonObject, guide);
+    QVERIFY(ExtensionGuide::parse(goodGuide(), nullptr));
+    QString error;
+    QVERIFY(!ExtensionGuide::parse(guide, &error));
+    QVERIFY(!error.isEmpty());
 }
 
 void ExtensionsTest::sendsPoses()

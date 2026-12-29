@@ -32,6 +32,7 @@ constexpr std::pair<ExtensionPermission, const char *> kPermissions[] = {
     {ExtensionPermission::PoseRead, "pose.read"},
     {ExtensionPermission::PoseWrite, "pose.write"},
     {ExtensionPermission::AppControl, "app.control"},
+    {ExtensionPermission::AppManage, "app.manage"},
 };
 
 QVersionNumber versionNumber(const QJsonObject &object, const char *key)

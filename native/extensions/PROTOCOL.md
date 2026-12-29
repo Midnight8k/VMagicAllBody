@@ -8,6 +8,8 @@ How an extension talks to VMagic All Body. The [guide](README.md) explains how t
 - [From the extension to the app](#from-the-extension-to-the-app)
 - [From the app to the extension](#from-the-app-to-the-extension)
 - [Moving the avatar](#moving-the-avatar)
+- [Managing the app](#managing-the-app)
+- [Showing instructions](#showing-instructions)
 - [Conventions](#conventions)
 - [Limits](#limits) and [errors](#errors)
 
@@ -54,7 +56,9 @@ Any message may carry an `id`. The app then answers with `{ "type": "ok", "id": 
 | `release` | none. Lets go of everything you set | `pose.write` |
 | `subscribe` | `rate`: poses per second, 1 to 60, or 0 to stop. `stage`: `tracked` (default) or `final` | `pose.read` |
 | `command` | `name` and `value`, see below | `app.control` |
+| `request` | `name` and `arguments`, see [Managing the app](#managing-the-app). Needs an `id` | `app.manage` |
 | `status` | `level`: `ok`, `warning` or `error`. `text`: one line of up to 120 characters for the Extensions page | none |
+| `guide` | [Instructions](#showing-instructions) to show the user | none |
 
 | Command `name` | `value` |
 |---|---|
@@ -72,6 +76,7 @@ Any message may carry an `id`. The app then answers with `{ "type": "ok", "id": 
 | `state` | Body mode, hand tracking or the camera changed | `state`, as in `welcome` |
 | `shutdown` | You were switched off, or the app is closing | none. Save and exit: after 2 seconds the program is ended |
 | `ok`, `error` | Answers | `id`, and for errors `code` and `message` |
+| `result` | The answer to a `request` | `id` and `result`, an object |
 
 ```json
 { "type": "pose", "stage": "tracked", "time": 1234.567,
@@ -111,6 +116,51 @@ Any message may carry an `id`. The app then answers with `{ "type": "ok", "id": 
 - **`offset` works in Seated mode only,** because standing feet would slide. The app's own view stays where it is, so the movement shows.
 - **`Hips` can't be turned,** for the same reason. Turn `Spine` and the legs instead.
 
+## Managing the app
+
+Since version 0.4.0. With the permission `app.manage`, an extension can do almost everything that the user can do in the app's window:
+
+```json
+{ "type": "request", "id": 1, "name": "setSettings", "arguments": { "values": { "tracking.smoothing": 60 } } }
+{ "type": "result", "id": 1, "result": { "values": { "tracking.smoothing": 60 } } }
+```
+
+| `name` | `arguments` | `result` |
+|---|---|---|
+| `getStatus` | none | What the app is doing: `app`, `camera`, `tracking`, `avatar`, `avatarWindow`, `view`, `microphone`, `vmc` and `problems` |
+| `getSettings` | none | `settings`: a list with the `key`, `type`, `value`, `label` and `help` of each, what it accepts (`min` and `max`, or `options`), and whether it is `enabled` now |
+| `setSettings` | `values`: new values by key | `values`, as they are now. If one is wrong, nothing is changed |
+| `setCamera` | `on` | The status. The camera takes a moment to start |
+| `calibrate` | none | `face`: whether a face was seen |
+| `openAvatar` | `path` of a `.vrm` file | `avatar`, as in the status |
+| `setAvatarWindow` | Any of `show`, `x`, `y`, `width` and `height` | `avatarWindow`, as in the status |
+| `setView` | Any of `turn` and `tilt` (degrees), `zoom` (per cent) and `height` (metres) | The view |
+| `getPicture` | `size` of the longer side, 64 to 2048, 768 by default | `png` in Base64, `width` and `height` |
+| `getExtensions` | none | `extensions`: a list |
+| `setExtension` | `id`, and any of `on`, `settings`, `press` (the key of a button) and `move` (`up` or `down`) | As `getExtensions` |
+| `showWindow` | `name`: `main`, `appearance`, `store`, `vowelCalibration`, or `installExtension` with the `path` of a package | Nothing. It is answered before the window opens |
+| `reset` | `what`: `view`, `appearance` or `vowels` | Nothing |
+
+- **Ask `getSettings` for the keys.** There may be more in a later version, and devices differ from PC to PC.
+- **The user still decides** about installing and allowing extensions. An extension can't change itself either.
+- **Pictures show the avatar** or the tracking skeleton, never the camera image.
+- **Paths** must be full ones on this PC, such as `C:/folder/avatar.vrm`. Network paths are refused.
+
+## Showing instructions
+
+Since version 0.4.0. After the user presses one of your buttons, you have 30 seconds to answer with instructions that the app shows in a window:
+
+```json
+{ "type": "guide", "title": "Connect it", "intro": "Do this once.", "secret": "key-1234567",
+  "pages": [ { "title": "Windows", "steps": [
+    { "text": "Run this command.", "code": "connect --key key-1234567" },
+    { "text": "Start the program again." } ] } ] }
+```
+
+- **`pages`** become tabs, 1 to 8 of them with 1 to 20 `steps` each. A step has a `text` of up to 1000 characters, and may have a `code` of up to 4000 with a **Copy** button.
+- **`secret`,** 8 to 500 characters, is hidden wherever it appears in a `code` until the user wants to see it, as the window may be on a stream. **Copy** always copies the real one.
+- **Everything is shown as plain text.** `intro` and `secret` are optional.
+
 ## Conventions
 
 | What | Convention |
@@ -141,6 +191,7 @@ Any message may carry an `id`. The app then answers with `{ "type": "ok", "id": 
 | Messages per second | 120 | The rest are dropped, with one `rate_limited` error |
 | Connections per token | 1 | The second is refused |
 | Extensions running at once | 16 | The others stay off |
+| Requests waiting for an answer | 16 | The next one is refused with `rate_limited` |
 
 ## Errors
 
@@ -160,7 +211,9 @@ Any message may carry an `id`. The app then answers with `{ "type": "ok", "id": 
 | `permission_denied` | The user didn't allow this |
 | `unknown_type` | No such message type |
 | `bad_value` | A field is missing or wrong. Nothing was changed |
-| `rate_limited` | Too many messages |
+| `rate_limited` | Too many messages or requests |
+| `failed` | A `request` was understood, but could not be done. `message` says why |
+| `not_asked` | A `guide` came without the user having pressed a button |
 | `message_too_large` | The connection is closed |
 
 ## Versions

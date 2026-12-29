@@ -365,6 +365,13 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_extensions, &ExtensionServer::bodyModeRequested, this, &MainWindow::setBodyMode);
     connect(m_extensions, &ExtensionServer::handTrackingRequested, this, &MainWindow::setSeatedHands);
     connect(m_extensions, &ExtensionServer::calibrateRequested, this, &MainWindow::calibrate);
+    m_extensions->setRequestHandler([this](const QString &id, const QString &name, const QJsonObject &arguments) -> ExtensionAnswer {
+        try {
+            return {carryOut(id, name, arguments)};
+        } catch (const AppControl::Problem &problem) {
+            return {{}, problem.text, problem.code};
+        }
+    });
     m_extensionManager = new ExtensionManager(*m_extensions, currentUiLanguage(), ExtensionManager::Folders::standard(), this);
     connect(m_extensionManager, &ExtensionManager::listChanged, this,
             [this] { Theme::instance().setLooks(m_extensionManager->themes()); });
@@ -677,8 +684,12 @@ void MainWindow::openAvatarDialog()
 void MainWindow::chooseBackground()
 {
     const QColor colour = QColorDialog::getColor(m_avatarView->backgroundColor(), this, tr("Background colour"));
-    if (!colour.isValid())
-        return;
+    if (colour.isValid())
+        setBackground(colour);
+}
+
+void MainWindow::setBackground(const QColor &colour)
+{
     m_avatarView->setBackgroundColor(colour);
     m_avatarWindow->setBackdropColour(colour);
     QSettings().setValue(kBackgroundKey, colour);
@@ -873,6 +884,7 @@ QPushButton *MainWindow::buildLanguageButton()
         action->setCheckable(true);
         action->setChecked(code == saved);
         choices->addAction(action);
+        connect(menu, &QMenu::aboutToShow, action, [action, code] { action->setChecked(code == savedUiLanguage()); });
         // Once the menu has closed: chooseLanguage() may open a message box.
         connect(action, &QAction::triggered, this, [this, code] { chooseLanguage(code); }, Qt::QueuedConnection);
     };
@@ -1019,6 +1031,7 @@ QWidget *MainWindow::buildSettings()
         page->addWidget(m_avatarLabel);
         page->addWidget(buttons);
         page->addWidget(m_showSkeletonCheck);
+        m_control.add("avatar.showSkeleton", m_showSkeletonCheck, "Show the tracking skeleton in the main window instead of the avatar.");
 
         // Happy and sad faces (face blendshape model), relative to the user's relaxed face.
         {
@@ -1073,6 +1086,11 @@ QWidget *MainWindow::buildSettings()
                 QSettings().setValue(QStringLiteral("face/expressionStrength"), value);
                 m_solverOptions.expressionStrength = static_cast<float>(value) / 100.0f;
             });
+            m_control.add("face.happy", happyToggle, "The avatar looks happy when the user smiles.");
+            m_control.add("face.sad", sadToggle, "The avatar looks sad when the user does.");
+            m_control.add("face.eyes", eyesToggle, "The avatar's eyes follow the user's.");
+            m_control.add("face.glasses", glassesToggle, "The user wears glasses: steadier gaze, easier blinks.");
+            m_control.add("face.expressionSensitivity", moodSlider, "How easily a smile or a sad face shows, in per cent. 100 is usual.");
             mood->addWidget(happyToggle);
             mood->addWidget(sadToggle);
             mood->addWidget(eyesToggle);
@@ -1122,6 +1140,8 @@ QWidget *MainWindow::buildSettings()
                 QSettings().setValue(QStringLiteral("face/eyebrowStrength"), value);
                 m_solverOptions.eyebrowStrength = static_cast<float>(value) / 100.0f;
             });
+            m_control.add("face.eyebrows", browToggle, "The avatar's eyebrows follow the user's.");
+            m_control.add("face.eyebrowStrength", browSlider, "How far the eyebrows move, in per cent. 100 is usual. Needs face.eyebrows.");
             brows->addWidget(browToggle);
             auto *strength = new QVBoxLayout;
             strength->setSpacing(0);
@@ -1161,6 +1181,7 @@ QWidget *MainWindow::buildSettings()
                 m_idleOptions.*field = on;
                 m_solver.setIdleOptions(m_idleOptions);
             });
+            m_control.add(QByteArray(t.key).replace('/', '.').constData(), toggle, t.tip);
             idle->addWidget(toggle);
         }
         m_solver.setIdleOptions(m_idleOptions);
@@ -1202,6 +1223,9 @@ QWidget *MainWindow::buildSettings()
         addField(page, tr("Camera"), m_cameraCombo);
         addField(page, tr("Orientation (if the preview is upside down)"), m_imageCorrectionCombo);
         addField(page, tr("Preview"), m_preview);
+        m_control.add("camera.device", m_cameraCombo, "The camera to use. Stop the camera before changing it.");
+        m_control.add("camera.orientation", m_imageCorrectionCombo, "For a camera whose picture is upside down. Remembered for each camera.",
+                      {QStringLiteral("normal"), QStringLiteral("rotate180"), QStringLiteral("flipVertical")});
         page->addStretch(1);
     }
 
@@ -1220,6 +1244,10 @@ QWidget *MainWindow::buildSettings()
         connect(m_deviceCombo, &QComboBox::currentIndexChanged, this, &MainWindow::reloadModels);
         addField(page, tr("Pose model"), m_poseModelCombo);
         addField(page, tr("Run on"), m_deviceCombo);
+        m_control.add("tracking.poseModel", m_poseModelCombo, "lite is the fastest, heavy the most accurate. Changing it loads the models again. Not saved.",
+                      {QStringLiteral("lite"), QStringLiteral("full"), QStringLiteral("heavy")});
+        m_control.add("tracking.runOn", m_deviceCombo, "Graphics card or processor. Changing it loads the models again. Not saved.",
+                      {QStringLiteral("gpu"), QStringLiteral("cpu")});
 
         auto *toggles = new QVBoxLayout;
         toggles->setSpacing(kFieldSpacing);
@@ -1239,6 +1267,13 @@ QWidget *MainWindow::buildSettings()
         m_leanCheck = makeToggle(tr("Lean forward and back (seated)"));
         m_groundCheck = makeToggle(tr("Keep feet on the floor"));
         page->addLayout(toggles);
+        m_control.add("tracking.mirror", m_mirrorCheck, "The avatar moves like a reflection in a mirror. Not saved, like the other tracking switches.");
+        m_control.add("tracking.hands", m_handsCheck, "Track hands and fingers.");
+        m_control.add("tracking.face", m_faceCheck, "Track the face and the head.");
+        m_control.add("tracking.legs", m_legsCheck, "Track the legs. Only in full body mode.");
+        m_control.add("tracking.moveWithMe", m_moveRootCheck, "The avatar moves around as the user does in the camera image.");
+        m_control.add("tracking.lean", m_leanCheck, "The avatar leans forward and back with the user. Only in seated mode.");
+        m_control.add("tracking.feetOnFloor", m_groundCheck, "Keep the avatar's feet on the floor.");
 
         m_smoothingSlider = new QSlider(Qt::Horizontal);
         m_smoothingSlider->setRange(0, 100);
@@ -1256,6 +1291,7 @@ QWidget *MainWindow::buildSettings()
         smoothingField->setProperty("role", QStringLiteral("page"));
         smoothingField->setLayout(smoothing);
         addField(page, tr("Smoothing"), smoothingField);
+        m_control.add("tracking.smoothing", m_smoothingSlider, "0 follows at once, 100 is the steadiest. 50 is usual. Not saved.");
 
         auto *calibrate = new QPushButton(tr("Calibrate"));
         connect(calibrate, &QPushButton::clicked, this, &MainWindow::calibrate);
@@ -1302,6 +1338,9 @@ QWidget *MainWindow::buildSettings()
         });
         page->addWidget(m_micCheck);
         addField(page, tr("Microphone"), m_micCombo);
+        m_control.add("voice.device", m_micCombo, "The microphone for lip sync.");
+        m_control.add("voice.sensitivity", m_micSensitivity, "Higher hears quieter speech, lower ignores more noise. 50 is usual.");
+        m_control.add("voice.lipSync", m_micCheck, "Move the avatar's mouth with the user's voice. Turns the microphone on or off.");
         auto *meterRow = new QHBoxLayout;
         meterRow->setSpacing(kGap);
         meterRow->addWidget(m_micMeter, 1);
@@ -1363,6 +1402,19 @@ QWidget *MainWindow::buildSettings()
         page->addWidget(m_vmcCheck);
         addField(page, tr("Host"), m_vmcHostEdit);
         addField(page, tr("Port"), m_vmcPortSpin);
+        m_control.add({.key = QStringLiteral("output.vmcHost"), .type = AppControl::Type::Text,
+                       .help = QStringLiteral("The computer that receives the pose. 127.0.0.1 is this one. Not saved."),
+                       .get = [this] { return QJsonValue(m_vmcHostEdit->text()); },
+                       .set = [this](const QJsonValue &value) {
+                           QString error;
+                           if (!m_vmc->setTarget(value.toString(), static_cast<quint16>(m_vmcPortSpin->value()), &error))
+                               throw AppControl::Problem{error, "bad_value"};
+                           m_vmcHostEdit->setText(value.toString());
+                           applyVmcTarget();
+                       },
+                       .control = m_vmcHostEdit});
+        m_control.add("output.vmcPort", m_vmcPortSpin, "The port on which the other program receives VMC. 39539 is usual. Not saved.");
+        m_control.add("output.vmc", m_vmcCheck, "Send the pose to VSeeFace, Warudo, VNyan or VMagicMirror over the VMC Protocol. Not saved.");
         page->addStretch(1);
     }
 
@@ -1375,6 +1427,7 @@ QWidget *MainWindow::buildSettings()
         page->addStretch(1);
     }
 
+    addWindowSettings();
     m_settingsTabs = tabs;
     connect(tabs, &QTabBar::currentChanged, pages, &QStackedWidget::setCurrentIndex);
     connect(tabs, &QTabBar::currentChanged, this, [](int index) { QSettings().setValue(kSettingsPageKey, index); });

@@ -1,11 +1,13 @@
 #pragma once
 
 #include "app/RemoteControl.h"
+#include "extensions/ExtensionGuide.h"
 #include "extensions/ExtensionLayer.h"
 #include "extensions/ExtensionManifest.h"
 #include "solver/AvatarSolver.h"
 #include "solver/HumanoidRig.h"
 
+#include <QJsonObject>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -13,6 +15,7 @@
 
 #include <array>
 #include <chrono>
+#include <functional>
 #include <optional>
 
 class ExtensionHub;
@@ -22,6 +25,14 @@ enum class PoseStage { Tracked, Final, };
 constexpr int kPoseStageCount = 2;
 
 enum class ExtensionStatus { Ok, Warning, Error, };
+
+// What came of a "request" of an extension that may manage the app.
+struct ExtensionAnswer
+{
+    QJsonObject result;
+    QString problem = QString();    // why it was not done, in English; empty: it was
+    const char *code = "failed";    // of the problem, as in PROTOCOL.md
+};
 
 // The channel between the app and its extensions (docs/extensions-design.md, section 5): a WebSocket server
 // on 127.0.0.1, on a free port. An extension proves who it is with the token from addExtension(), and gets
@@ -72,6 +83,9 @@ public:
     void applyOverrides(HumanoidRig &rig, Expressions &expressions, float dt, float seated = 0.0f);
     // Whose wish counts when two extensions move the same thing: that of the one named first.
     void setOrder(const QStringList &ids) { m_layer.setOrder(ids); }
+    // Carries out the requests of extensions that may manage the app, on the GUI thread.
+    using RequestHandler = std::function<ExtensionAnswer(const QString &id, const QString &name, const QJsonObject &arguments)>;
+    void setRequestHandler(RequestHandler handler) { m_requestHandler = std::move(handler); }
 
 signals:
     // It is connected but has not answered for too long. Nothing is done about it here.
@@ -85,10 +99,15 @@ signals:
     void connectedChanged(const QString &id, bool connected);
     // The extension's own words, up to 120 characters: show them as plain text.
     void statusReported(const QString &id, ExtensionStatus level, const QString &text);
+    // Instructions to show, soon after the user pressed one of the extension's buttons. Its own words too.
+    void guideOffered(const QString &id, const ExtensionGuide &guide);
 
 private:
+    void onRequest(quint64 ticket, const QString &id, const QString &name, const QJsonObject &arguments);
+
     QThread m_thread;
     ExtensionHub *m_hub = nullptr; // owned by m_thread (deleteLater on finish)
     quint16 m_port = 0;
     ExtensionLayer m_layer;
+    RequestHandler m_requestHandler;
 };

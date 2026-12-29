@@ -169,7 +169,7 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
 - **Source:** `streamdeck/com.vmagicallbody.control.sdPlugin/` (plain HTML/JavaScript, no build step). `tools/make_streamdeck_icons.py` draws its key images.
 - **More:** [streamdeck/README.md](streamdeck/README.md) explains how the plugin works, how to develop and debug it, how to add a key, and how to troubleshoot it.
 
-**Extensions** (the last settings page) are separate programs that work with the app. An extension can read the live pose and expressions, move the avatar, and use the app's body mode, hand tracking and calibrate controls. [The design](../docs/extensions-design.md) explains how it all works.
+**Extensions** (the last settings page) are separate programs that work with the app. An extension can read the live pose and expressions, move the avatar, and use the app's controls. [The design](../docs/extensions-design.md) explains how it all works.
 - **Install one:** choose **Install extension…**, drop the `.vmabext` file on the window, or double-click it (with the installed app). The app shows who made it and what it asks for, and installs nothing until you agree.
 - **Use it:** each extension has a switch, a status and, under **Details**, its own settings, its permissions, its log and **Remove…**.
 - **When it moves the avatar:** its movements blend with your tracking, and go out over VMC too. When it stops, crashes or is switched off, the avatar is back to your tracking within a quarter of a second. Where two extensions move the same part, the one higher in the list wins: **Details → Move up** and **Move down**.
@@ -180,7 +180,15 @@ The eyes move with the avatar's VRM eye bones, or with its LookLeft/Right/Up/Dow
 - **To make one:** see [extensions/README.md](extensions/README.md), with two examples, the protocol and the packing tool. **Developer tools → Load folder…** runs an extension from its own folder. To run its program yourself, in a debugger for example, switch the extension off and use **Copy connection details**. Loaded folders last until the app closes.
 - **Source:** `src/extensions/`. `ExtensionLayer` does the blending.
 
-**Store** (command bar) lists the themes and other extras that come with the app. Nothing is downloaded. Install the **Theme installer**, then press **Use** on a theme; the whole app changes at once.
+**AI control** is an extension in the store that lets Claude, Codex and other AI assistants use the app for you, over the Model Context Protocol (MCP). They can change every setting, start the camera, open avatars, pose and animate the avatar, and look at pictures of it.
+- **Set it up:** install it from the **Store**, then press **Generate key** under **Extensions → Details**. A window shows how to connect Claude Code, Claude Desktop, Codex and other programs, with your key filled in by **Copy**. The key stays hidden until you turn on **Show the key**.
+- **Start over:** **Generate key** makes a new key, and the old one stops working at once. **Show setup instructions** shows the current one again.
+- **What stays yours:** assistants never see the camera image, and can't install or allow extensions.
+- **Where it listens:** on `127.0.0.1:39591`, and only while it is installed and on. The port can be changed. Web pages are always refused.
+- **More:** [extensions/mcp-server/README.md](extensions/mcp-server/README.md) lists the tools and explains how it works.
+- **Source:** `extensions/mcp-server/`, which the build packs into `store/mcp-server.vmabext`. `src/app/MainWindowRequests.cpp` and `AppControl` carry out what it asks for.
+
+**Store** (command bar) lists the themes and other extras that come with the app, such as **AI control**. Nothing is downloaded. For themes, install the **Theme installer**, then press **Use** on a theme; the whole app changes at once.
 
 | Theme | What it looks like |
 |---|---|
@@ -322,11 +330,12 @@ The tests are in `tests\unit\`, one program per area, written with Qt Test:
 | `tst_avatar` | Reading glTF and VRM 0.x/1.0 files (broken ones too), posing, expressions, constraints, hair, drawing |
 | `tst_tracking` | Cropping, the neural networks on the pictures in `tests\data`, the tracking worker |
 | `tst_services` | VMC output, the Stream Deck channel, single start, log and crash reports, languages, microphone input |
-| `tst_extensions` | Extension manifests, tokens, permissions, commands, poses and their rate, message limits, slow programs, moving the avatar (blending, fading, order), the example manifests |
-| `tst_extension_install` | Extension packages (hostile ones too), installing, updating and removing, programs that exit, hang or leave others behind, the Extensions page |
+| `tst_extensions` | Extension manifests, tokens, permissions, commands, requests, guides, poses and their rate, message limits, slow programs, moving the avatar (blending, fading, order), the example manifests |
+| `tst_extension_install` | Extension packages (hostile ones too), installing, updating and removing, programs that exit, hang or leave others behind, the Extensions page, the window with instructions |
+| `tst_mcp_server` | The finished AI control package: installing and starting it, its key, both generations of MCP, every tool, wrong requests, the program for Claude Desktop |
 | `tst_themes` | Theme packages (bad ones too), the contrast of what each theme really draws, every control in every theme, and the store: installing, updating, removing |
 | `tst_widgets` | Theme (contrast, font, text size), the Appearance window, widgets, keyboard and screen reader support, camera preview, avatar view, desktop avatar window, vowel calibration |
-| `tst_mainwindow` | Every setting, a name for every control, nothing cut off with large text, opening avatars, camera frames, extensions that move the avatar, errors, restoring the settings |
+| `tst_mainwindow` | Every setting, a name for every control, nothing cut off with large text, opening avatars, camera frames, extensions that move the avatar or manage the app, errors, restoring the settings |
 
 The solver's behaviour is checked by `--selftest`, which runs along with them.
 

@@ -380,6 +380,10 @@
             <translation>下へ移動</translation>
         </message>
         <message>
+            <source>Use the whole app for you: camera, microphone, avatar files, every setting and your other extensions, and see pictures of your avatar</source>
+            <translation>アプリ全体を代わりに操作する：カメラ、マイク、アバターのファイル、すべての設定、他の拡張機能。アバターの画像も見る</translation>
+        </message>
+        <message>
             <source>Where two extensions move the same part of the avatar, the one higher in the list wins.</source>
             <translation>2 つの拡張機能がアバターの同じ部分を動かすときは、リストで上にあるほうが優先されます。</translation>
         </message>
@@ -474,6 +478,29 @@
         <message>
             <source>Themes: %1. Choose one in the store or under Appearance.</source>
             <translation>テーマ: %1。ストアか「外観」で選べます。</translation>
+        </message>
+    </context>
+    <context>
+        <name>GuideDialog</name>
+        <message>
+            <source>From the extension %1</source>
+            <translation>拡張機能「%1」から</translation>
+        </message>
+        <message>
+            <source>Show the key</source>
+            <translation>キーを表示</translation>
+        </message>
+        <message>
+            <source>Copy works without showing it. Keep it hidden while you stream.</source>
+            <translation>表示しなくてもコピーできます。配信中は隠しておいてください。</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>コピー</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation>コピーしました</translation>
         </message>
     </context>
     <context>
@@ -1227,6 +1254,10 @@ pose %3 ms · hands %4 ms · face %5 ms</source>
         <message>
             <source>Themes and other extras for the app.</source>
             <translation>アプリ用のテーマなどの追加機能です。</translation>
+        </message>
+        <message>
+            <source>Standard</source>
+            <translation>標準</translation>
         </message>
     </context>
     <context>

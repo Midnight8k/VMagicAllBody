@@ -50,6 +50,7 @@
 | **Desktop mascot** | **Pop out avatar** puts the avatar in a borderless, see-through, click-through window that OBS can capture with transparency. |
 | **Stream Deck** | A bundled plugin switches modes, toggles hand tracking and calibrates, even while OBS or a game has the focus. |
 | **Extensions (early)** | Separate programs that read the live pose, move the avatar and use the app's controls, installed from one file after you approve what they may do. [Make your own](native/extensions/README.md). |
+| **AI control (MCP)** | From version 0.4.0, not released yet: an extension in the store lets Claude, Codex and other AI assistants use the whole app for you: settings, camera, avatar, poses and animations. Generate a key and follow the instructions in the app. [How it works](native/extensions/mcp-server/README.md). |
 | **Themes** | A built-in store with four themes: Frutiger Aero, Handwritten, Windows 11 and OpenDyslexic. Each has a light and a dark version that is checked for contrast. [Make your own](native/extensions/THEMES.md). |
 | **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, and six languages: English, Português (Brasil), Español, Français, 日本語 and 简体中文. |
 | **Accessible** | Any installed font, text up to 200%, a high-contrast look (or your Windows contrast theme), full keyboard access, and names and announcements for screen readers. |
@@ -183,7 +184,7 @@ VMagicAllBody/
 │   │   ├── avatar/               glTF/VRM loader, spring bones, MToon renderer (GLSL shaders)
 │   │   ├── audio/                Microphone input and the lip-sync voice analyser
 │   │   └── output/               VMC Protocol sender (OSC over UDP)
-│   ├── extensions/               For extension authors: guides, protocol, two examples, Body Sway, packing tool
+│   ├── extensions/               For extension authors: guides, protocol, two examples, Body Sway, AI control (MCP), packing tool
 │   ├── store/                    What the store offers: the four themes
 │   ├── streamdeck/               Stream Deck plugin (plain HTML/JS, no build step) and its guide
 │   ├── translations/             Qt Linguist .ts files: pt_BR, es, fr, ja, zh_CN
@@ -380,6 +381,7 @@ No, only Windows 10 and 11.
 | [native/extensions/README.md](native/extensions/README.md) | Making extensions: examples, the manifest and packing |
 | [native/extensions/PROTOCOL.md](native/extensions/PROTOCOL.md) | The extension protocol: every message, bone name and limit |
 | [native/extensions/THEMES.md](native/extensions/THEMES.md) | Making themes |
+| [native/extensions/mcp-server/README.md](native/extensions/mcp-server/README.md) | AI control: the MCP server for Claude, Codex and others |
 | [docs/extensions-design.md](docs/extensions-design.md) | How extensions, themes and the store are designed, and why |
 | [native/streamdeck/README.md](native/streamdeck/README.md) | The Stream Deck plugin: install, keys, protocol, architecture, development and tests |
 | [web/README.md](web/README.md) | The browser prototype and its solver |

@@ -25,6 +25,7 @@ constexpr int kWheelStep = 120;
 constexpr float kKeyTurnDeg = 10.0f;
 constexpr float kKeyPan = 0.05f; // fraction of the avatar height
 constexpr float kDefaultAvatarHeight = 1.6f;
+constexpr float kMaxPan = 1.0f; // of the avatar height, for withinReach()
 
 } // namespace
 
@@ -62,6 +63,15 @@ bool moveCameraByKey(CameraControl &camera, int key, float avatarHeight)
     default:
         return false;
     }
+}
+
+CameraControl withinReach(CameraControl camera, float avatarHeight)
+{
+    camera.yawDeg = std::remainder(camera.yawDeg, 360.0f);
+    camera.pitchDeg = std::clamp(camera.pitchDeg, -kMaxPitch, kMaxPitch);
+    camera.zoom = std::clamp(camera.zoom, kMinZoom, kMaxZoom);
+    camera.panY = std::clamp(camera.panY, -kMaxPan * avatarHeight, kMaxPan * avatarHeight);
+    return camera;
 }
 
 AvatarView::AvatarView(QWidget *parent)
@@ -137,6 +147,12 @@ void AvatarView::setBackgroundColor(const QColor &colour)
 void AvatarView::resetCamera()
 {
     m_camera = CameraControl{};
+    update();
+}
+
+void AvatarView::setCamera(const CameraControl &camera)
+{
+    m_camera = withinReach(camera, m_avatar ? m_avatar->height() : kDefaultAvatarHeight);
     update();
 }
 

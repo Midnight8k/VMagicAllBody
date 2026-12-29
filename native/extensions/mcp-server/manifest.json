@@ -1,0 +1,72 @@
+{
+  "$schema": "../manifest.schema.json",
+  "manifest": 1,
+  "id": "com.vmagicallbody.mcp-server",
+  "name": {
+    "en": "AI control",
+    "pt_BR": "Controle por IA",
+    "es": "Control por IA",
+    "fr": "Contrôle par IA",
+    "ja": "AI コントロール",
+    "zh_CN": "AI 控制"
+  },
+  "version": "1.0.0",
+  "author": "Midnight8k",
+  "description": {
+    "en": "Lets Claude, Codex and other AI assistants on this PC use the whole app for you over MCP: settings, camera, avatar, poses and pictures of the avatar. Only with a key that you generate.",
+    "pt_BR": "Permite que Claude, Codex e outros assistentes de IA neste PC usem todo o aplicativo por você via MCP: configurações, câmera, avatar, poses e imagens do avatar. Só com uma chave que você gera.",
+    "es": "Permite que Claude, Codex y otros asistentes de IA de este PC usen toda la aplicación por ti mediante MCP: ajustes, cámara, avatar, poses e imágenes del avatar. Solo con una clave que tú generas.",
+    "fr": "Permet à Claude, Codex et d'autres assistants IA sur ce PC d'utiliser toute l'application pour vous via MCP : réglages, caméra, avatar, poses et images de l'avatar. Seulement avec une clé que vous générez.",
+    "ja": "この PC の Claude、Codex などの AI アシスタントが、MCP でアプリ全体を代わりに操作できます。設定、カメラ、アバター、ポーズ、アバターの画像に対応。自分で作成したキーが必要です。",
+    "zh_CN": "让这台电脑上的 Claude、Codex 等 AI 助手通过 MCP 替您操作整个应用：设置、摄像头、虚拟形象、姿势和虚拟形象图片。必须使用您生成的密钥。"
+  },
+  "icon": "icon.png",
+  "api": 1,
+  "minAppVersion": "0.4.0",
+  "run": {
+    "program": "vmab_mcp.exe"
+  },
+  "permissions": ["pose.read", "pose.write", "app.manage"],
+  "settings": [
+    {
+      "key": "generateKey",
+      "type": "action",
+      "label": {
+        "en": "Generate key",
+        "pt_BR": "Gerar chave",
+        "es": "Generar clave",
+        "fr": "Générer une clé",
+        "ja": "キーを作成",
+        "zh_CN": "生成密钥"
+      }
+    },
+    {
+      "key": "setup",
+      "type": "action",
+      "label": {
+        "en": "Show setup instructions",
+        "pt_BR": "Mostrar instruções de configuração",
+        "es": "Mostrar instrucciones de configuración",
+        "fr": "Afficher les instructions",
+        "ja": "設定方法を表示",
+        "zh_CN": "显示设置说明"
+      }
+    },
+    {
+      "key": "port",
+      "type": "number",
+      "min": 1024,
+      "max": 65535,
+      "step": 1,
+      "default": 39591,
+      "label": {
+        "en": "Port",
+        "pt_BR": "Porta",
+        "es": "Puerto",
+        "fr": "Port",
+        "ja": "ポート",
+        "zh_CN": "端口"
+      }
+    }
+  ]
+}

@@ -380,6 +380,10 @@
             <translation>下移</translation>
         </message>
         <message>
+            <source>Use the whole app for you: camera, microphone, avatar files, every setting and your other extensions, and see pictures of your avatar</source>
+            <translation>替您操作整个应用：摄像头、麦克风、虚拟形象文件、所有设置和您的其他扩展，并查看虚拟形象的图片</translation>
+        </message>
+        <message>
             <source>Where two extensions move the same part of the avatar, the one higher in the list wins.</source>
             <translation>当两个扩展移动虚拟形象的同一部位时，以列表中靠上的为准。</translation>
         </message>
@@ -474,6 +478,29 @@
         <message>
             <source>Themes: %1. Choose one in the store or under Appearance.</source>
             <translation>主题：%1 个。请在商店或“外观”中选择。</translation>
+        </message>
+    </context>
+    <context>
+        <name>GuideDialog</name>
+        <message>
+            <source>From the extension %1</source>
+            <translation>来自扩展“%1”</translation>
+        </message>
+        <message>
+            <source>Show the key</source>
+            <translation>显示密钥</translation>
+        </message>
+        <message>
+            <source>Copy works without showing it. Keep it hidden while you stream.</source>
+            <translation>无需显示也可以复制。直播时请保持隐藏。</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>复制</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation>已复制</translation>
         </message>
     </context>
     <context>
@@ -1227,6 +1254,10 @@ pose %3 ms · hands %4 ms · face %5 ms</source>
         <message>
             <source>Themes and other extras for the app.</source>
             <translation>主题以及应用的其他附加内容。</translation>
+        </message>
+        <message>
+            <source>Standard</source>
+            <translation>标准</translation>
         </message>
     </context>
     <context>

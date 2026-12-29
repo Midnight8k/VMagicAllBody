@@ -2,6 +2,12 @@
 
 What is new in each version of [VMagic All Body](README.md), the full-body webcam tracking app for VTubers, newest first.
 
+## 0.4.0 (not released yet)
+
+### New
+- **AI control:** an extension in the store that lets Claude, Codex and other AI assistants use the app for you, over the Model Context Protocol (MCP). It generates a key and shows how to set up Claude Code, Claude Desktop and Codex. Assistants never see your camera image.
+- **For extension authors:** the permission `app.manage`, with which an extension can use every control of the app, and `guide`, a window with instructions and a hidden key. Extensions that use them need `minAppVersion` 0.4.0.
+
 ## 0.3.0 (28 December 2026)
 
 The first version with a public download.

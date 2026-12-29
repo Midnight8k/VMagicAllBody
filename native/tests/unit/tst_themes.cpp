@@ -125,6 +125,15 @@ double lowestContrast(const QImage &image, const QRect &area, const QColor &text
     return lowest;
 }
 
+// A store with only the themes of the real one.
+QString themeStore()
+{
+    static const QTemporaryDir folder;
+    const QString name = QStringLiteral("/theme-installer.vmabext");
+    QFile::copy(StoreDialog::standardFolder() + name, folder.path() + name); // once
+    return folder.path();
+}
+
 // The extension manager, the page and the store, joined as in the main window.
 struct App
 {
@@ -139,7 +148,7 @@ struct App
     {
         QObject::connect(manager.get(), &ExtensionManager::listChanged, &page, [this] { Theme::instance().setLooks(manager->themes()); });
         manager->start(launch);
-        openStore(StoreDialog::standardFolder());
+        openStore(themeStore());
     }
     void openStore(const QString &folder)
     {
@@ -190,6 +199,7 @@ private slots:
     void storeUpdates();
     void storeRepairsAndSkips();
     void storeOfASecondCopy();
+    void storeAsksAboutPrograms();
     void storeFitsLargeText_data();
     void storeFitsLargeText();
     void asksAboutThemesFromElsewhere();
@@ -594,7 +604,7 @@ void ThemesTest::storeUpdates()
     connect(&second, &ExtensionManager::listChanged, this, [&second] { Theme::instance().setLooks(second.themes()); });
     second.start(ExtensionManager::Launch::Start);
     ExtensionsPage page(second, server, QStringLiteral("en"));
-    StoreDialog store(second, StoreDialog::standardFolder(), QStringLiteral("en"));
+    StoreDialog store(second, themeStore(), QStringLiteral("en"));
     connect(&store, &StoreDialog::installRequested, &page, &ExtensionsPage::installFromStore);
     store.show();
     QCOMPARE(theme.lookPreference(), keyOf("windows-11"));
@@ -628,10 +638,28 @@ void ThemesTest::storeOfASecondCopy()
         Theme::instance().setLookPreference(keyOf("handwritten"));
         ExtensionServer server;
         ExtensionManager manager(server, QStringLiteral("en"), first.folders);
-        StoreDialog store(manager, StoreDialog::standardFolder(), QStringLiteral("en")); // never started
+        StoreDialog store(manager, themeStore(), QStringLiteral("en")); // never started
         store.show();
         QVERIFY(button(store, QStringLiteral("Install")) && !button(store, QStringLiteral("Install"))->isEnabled());
     }
+}
+
+void ThemesTest::storeAsksAboutPrograms()
+{
+    App app;
+    app.openStore(StoreDialog::standardFolder());
+    QStringList names;
+    for (const QLabel *label : app.store->findChildren<QLabel *>()) {
+        if (label->property("role") == QLatin1String("subtitle"))
+            names << label->text();
+    }
+    QCOMPARE(names, (QStringList{"AI control", "Theme installer"}));
+    QString asked;
+    answer(QStringLiteral("Cancel"), &asked);
+    button(*app.store, QStringLiteral("Install"))->click(); // the first one, AI control
+    QVERIFY2(asked.contains(QLatin1String("Use the whole app for you")), qPrintable(asked));
+    QVERIFY(app.manager->ids().isEmpty());
+    QVERIFY(button(*app.store, QStringLiteral("Install"))->isEnabled());
 }
 
 void ThemesTest::storeFitsLargeText_data()

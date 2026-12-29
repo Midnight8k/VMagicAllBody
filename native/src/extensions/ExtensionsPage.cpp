@@ -6,6 +6,7 @@
 #include "app/LookIcon.h"
 #include "app/ToggleSwitch.h"
 #include "extensions/ExtensionPackage.h"
+#include "extensions/GuideDialog.h"
 #include "extensions/ThemeFile.h"
 
 #include <QApplication>
@@ -162,7 +163,22 @@ ExtensionsPage::ExtensionsPage(ExtensionManager &manager, ExtensionServer &serve
     connect(&m_manager, &ExtensionManager::removeFailed, this, [this](const QString &name, const QString &error) {
         tell(tr("Remove extension"), tr("%1 could not be removed.").arg(name), error);
     }, Qt::QueuedConnection);
+    connect(&m_server, &ExtensionServer::guideOffered, this, &ExtensionsPage::showGuide);
     rebuild();
+}
+
+void ExtensionsPage::showGuide(const QString &id, const ExtensionGuide &guide)
+{
+    const ExtensionManager::Info *info = m_manager.find(id);
+    if (!info)
+        return;
+    if (m_guide)
+        m_guide->close(); // an older one may have a key that no longer works
+    m_guide = new GuideDialog(guide, info->manifest.name, window());
+    m_guide->setAttribute(Qt::WA_DeleteOnClose);
+    m_guide->show(); // not modal: the user goes back and forth between it and other programs
+    m_guide->raise();
+    m_guide->activateWindow();
 }
 
 // ------------------------------------------------------------------ questions
@@ -649,6 +665,8 @@ QString ExtensionsPage::permissionText(ExtensionPermission permission)
         return tr("Move your avatar and change its expressions");
     case ExtensionPermission::AppControl:
         return tr("Switch body mode and hand tracking, and calibrate");
+    case ExtensionPermission::AppManage:
+        return tr("Use the whole app for you: camera, microphone, avatar files, every setting and your other extensions, and see pictures of your avatar");
     }
     return {};
 }

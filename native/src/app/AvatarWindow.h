@@ -44,6 +44,12 @@ public:
     void setSolidBackdrop(bool solid);
     bool solidBackdrop() const { return m_solidBackdrop; }
     void setBackdropColour(const QColor &colour);
+    void setAlwaysOnTop(bool on); // remembered
+    bool alwaysOnTop() const { return windowFlags().testFlag(Qt::WindowStaysOnTopHint); }
+    CameraControl camera() const { return m_camera; }
+    void setCamera(const CameraControl &camera);
+    void resetView();
+    QImage picture() const { return m_frame; } // the last one drawn; see-through unless the backdrop is solid
 
     // Advances the avatar and renders a new frame.
     // `seated` (0..1, from AvatarSolver::seatedAmount) picks the whole-body or the torso framing.
@@ -72,8 +78,6 @@ private:
     bool ensureGl();
     void renderFrame();
     void releaseGl();
-    void setAlwaysOnTop(bool on);
-    void resetView();
     void resizeBy(float factor); // around the bottom centre
 
     std::unique_ptr<VrmAvatar> m_avatar;

@@ -5,6 +5,7 @@
 #include "extensions/ExtensionServer.h"
 
 #include <QHash>
+#include <QPointer>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
@@ -12,6 +13,7 @@
 class QLabel;
 class QPushButton;
 class QVBoxLayout;
+class GuideDialog;
 class ToggleSwitch;
 
 // The Extensions page of the settings: installs extensions, and shows a card for each with its switch,
@@ -30,6 +32,8 @@ public:
     // The same for a package from the store. If it has no program, the user has agreed by choosing it there.
     void installFromStore(const QString &path) { installFile(path, Source::Store); }
     void askToRemove(const QString &id);
+    // Builds the cards anew, for settings that were not changed here.
+    void refresh() { rebuild(); }
     // Developer tools: the same for a folder, which is used where it is. False if it was not loaded.
     bool loadFolder(const QString &folder);
     // What "Copy connection details" copies: PowerShell commands that set the address and the token.
@@ -69,6 +73,7 @@ private:
     void askToApprove(const QString &id);
     void tell(const QString &title, const QString &message, const QString &details);
 
+    void showGuide(const QString &id, const ExtensionGuide &guide);
     void rebuild();
     QWidget *makeCard(const ExtensionManager::Info &info);
     QWidget *makeDetails(const ExtensionManager::Info &info, Card &card);
@@ -88,4 +93,5 @@ private:
     QHash<QString, Card> m_cards; // by extension id
     QHash<QString, bool> m_open;  // whose details are shown
     QVBoxLayout *m_list = nullptr;
+    QPointer<GuideDialog> m_guide; // only one at a time
 };

@@ -35,6 +35,8 @@ constexpr int kMaxPoseRate = 60;
 // A pose may leave this much early (seconds): the app's 16 ms ticks do not line up with 60 a second.
 constexpr double kPoseTolerance = 0.002;
 constexpr qsizetype kMaxStatusText = 120;
+constexpr int kMaxWaitingRequests = 16;       // of one extension
+constexpr qint64 kGuidePatienceMs = 30'000;   // after a button of the extension was pressed
 constexpr qsizetype kMaxQuoted = 40; // of a wrong value, repeated in an error
 constexpr int kMinHoldMs = 50;
 constexpr int kMaxHoldMs = 5000;
@@ -131,8 +133,12 @@ void ExtensionHub::setSettings(const QString &id, const QJsonObject &settings)
 
 void ExtensionHub::sendAction(const QString &id, const QString &key)
 {
-    if (const Extension *extension = find(id); extension && extension->socket)
-        send(extension->socket, {{"type", "action"}, {"key", key}});
+    const Extension *extension = find(id);
+    if (!extension || !extension->socket)
+        return;
+    if (const auto client = m_clients.find(extension->socket); client != m_clients.end())
+        client->second.lastActionMs = m_clock.elapsed();
+    send(extension->socket, {{"type", "action"}, {"key", key}});
 }
 
 void ExtensionHub::setHeartbeat(std::chrono::milliseconds every, std::chrono::milliseconds patience)
@@ -216,6 +222,7 @@ void ExtensionHub::onDisconnected(QWebSocket *socket)
         return;
     const QString token = it->second.token;
     m_clients.erase(it);
+    std::erase_if(m_requests, [socket](const auto &entry) { return entry.second.socket == socket; });
     socket->deleteLater();
     countSubscribers();
     if (const auto extension = m_extensions.find(token); extension != m_extensions.end() && extension->socket == socket) {
@@ -252,7 +259,7 @@ void ExtensionHub::onMessage(QWebSocket *socket, const QString &text)
             return;
         }
         handle(socket, client, type, message);
-        if (!id.isUndefined())
+        if (!id.isUndefined() && type != QLatin1String("request")) // that one is answered when it is done
             send(socket, {{"type", "ok"}, {"id", id}});
     } catch (const Refusal &refusal) {
         if (client.token.isEmpty())
@@ -323,7 +330,6 @@ void ExtensionHub::hello(QWebSocket *socket, Client &client, const QJsonObject &
 
 void ExtensionHub::handle(QWebSocket *socket, Client &client, const QString &type, const QJsonObject &message)
 {
-    Q_UNUSED(socket)
     const auto extension = m_extensions.constFind(client.token);
     if (extension == m_extensions.constEnd())
         throw Refusal{"bad_token", QStringLiteral("the token is no longer valid")}; // removed; the connection is closing
@@ -337,8 +343,13 @@ void ExtensionHub::handle(QWebSocket *socket, Client &client, const QString &typ
     } else if (type == QLatin1String("command")) {
         need(ExtensionPermission::AppControl);
         command(message);
+    } else if (type == QLatin1String("request")) {
+        need(ExtensionPermission::AppManage);
+        request(socket, client, extension->manifest.id, message);
     } else if (type == QLatin1String("status")) {
         reportStatus(extension->manifest.id, message);
+    } else if (type == QLatin1String("guide")) {
+        offerGuide(client, extension->manifest.id, message);
     } else if (type == QLatin1String("setPose")) {
         need(ExtensionPermission::PoseWrite);
         setPose(extension->manifest.id, message);
@@ -407,6 +418,48 @@ void ExtensionHub::reportStatus(const QString &id, const QJsonObject &message)
     if (text.size() > kMaxStatusText)
         throw Refusal{"bad_value", QStringLiteral("\"text\" is longer than %1 characters").arg(kMaxStatusText)};
     emit statusReported(id, status, text);
+}
+
+// Only as an answer to the user: an extension cannot open windows whenever it likes.
+void ExtensionHub::offerGuide(const Client &client, const QString &extension, const QJsonObject &message)
+{
+    if (!client.lastActionMs || m_clock.elapsed() - *client.lastActionMs > kGuidePatienceMs)
+        throw Refusal{"not_asked", QStringLiteral("a guide can be shown only within %1 seconds after the user pressed one of your buttons").arg(kGuidePatienceMs / 1000)};
+    QString error;
+    const auto guide = ExtensionGuide::parse(message, &error);
+    if (!guide)
+        throw Refusal{"bad_value", error};
+    emit guideOffered(extension, *guide);
+}
+
+void ExtensionHub::request(QWebSocket *socket, Client &client, const QString &extension, const QJsonObject &message)
+{
+    const QJsonValue id = message.value(QLatin1String("id"));
+    if (!id.isDouble() && !id.isString())
+        throw Refusal{"bad_value", QStringLiteral("a request needs an \"id\", as it is answered later")};
+    const QJsonValue arguments = message.value(QLatin1String("arguments"));
+    if (!arguments.isUndefined() && !arguments.isObject())
+        throw Refusal{"bad_value", QStringLiteral("\"arguments\" must be an object")};
+    if (client.waiting >= kMaxWaitingRequests)
+        throw Refusal{"rate_limited", QStringLiteral("more than %1 requests are waiting for their answers").arg(kMaxWaitingRequests)};
+    ++client.waiting;
+    m_requests.emplace(++m_lastTicket, Request{socket, id});
+    emit requested(m_lastTicket, extension, message.value(QLatin1String("name")).toString(), arguments.toObject());
+}
+
+void ExtensionHub::answer(quint64 ticket, const ExtensionAnswer &answer)
+{
+    const auto it = m_requests.find(ticket);
+    if (it == m_requests.end())
+        return; // the extension is gone
+    const Request request = it->second;
+    m_requests.erase(it);
+    if (const auto client = m_clients.find(request.socket); client != m_clients.end())
+        --client->second.waiting;
+    if (answer.problem.isEmpty())
+        send(request.socket, {{"type", "result"}, {"id", request.id}, {"result", answer.result}});
+    else
+        sendError(request.socket, {answer.code, answer.problem}, request.id);
 }
 
 // ------------------------------------------------------------------ moving the avatar

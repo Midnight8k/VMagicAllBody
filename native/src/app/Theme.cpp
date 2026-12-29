@@ -632,6 +632,11 @@ QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover { background: {{controlFil
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border: 1px solid {{accentFill}}; border-bottom: 2px solid {{accentFill}}; }
 QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled { color: {{textDisabled}}; border-color: {{dividerStroke}}; }
 QLineEdit[invalid="true"] { border: 2px solid {{criticalForeground}}; }
+QPlainTextEdit {
+    background: {{controlFill}}; color: {{textPrimary}}; border: 1px solid {{controlStroke}}; border-radius: 4px; padding: 4px;
+    selection-background-color: {{accentFill}}; selection-color: {{textOnAccent}};
+}
+QPlainTextEdit:focus { border: 1px solid {{accentFill}}; border-bottom: 2px solid {{accentFill}}; }
 
 QSlider { min-height: 28px; }
 QProgressBar { background: {{controlFill}}; border: 1px solid {{controlStroke}}; border-radius: 4px; min-height: 8px; max-height: 8px; }

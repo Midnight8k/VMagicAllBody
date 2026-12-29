@@ -380,6 +380,10 @@
             <translation>Descendre</translation>
         </message>
         <message>
+            <source>Use the whole app for you: camera, microphone, avatar files, every setting and your other extensions, and see pictures of your avatar</source>
+            <translation>Utiliser toute l'application pour vous : caméra, microphone, fichiers d'avatar, tous les réglages et vos autres extensions, et voir des images de votre avatar</translation>
+        </message>
+        <message>
             <source>Where two extensions move the same part of the avatar, the one higher in the list wins.</source>
             <translation>Quand deux extensions bougent la même partie de l&apos;avatar, celle placée plus haut dans la liste l&apos;emporte.</translation>
         </message>
@@ -474,6 +478,29 @@
         <message>
             <source>Themes: %1. Choose one in the store or under Appearance.</source>
             <translation>Thèmes : %1. Choisissez-en un dans la boutique ou sous Apparence.</translation>
+        </message>
+    </context>
+    <context>
+        <name>GuideDialog</name>
+        <message>
+            <source>From the extension %1</source>
+            <translation>De l'extension %1</translation>
+        </message>
+        <message>
+            <source>Show the key</source>
+            <translation>Afficher la clé</translation>
+        </message>
+        <message>
+            <source>Copy works without showing it. Keep it hidden while you stream.</source>
+            <translation>Copier fonctionne sans l'afficher. Gardez-la masquée pendant vos diffusions.</translation>
+        </message>
+        <message>
+            <source>Copy</source>
+            <translation>Copier</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation>Copié</translation>
         </message>
     </context>
     <context>
@@ -1227,6 +1254,10 @@ pose %3 ms · mains %4 ms · visage %5 ms</translation>
         <message>
             <source>Themes and other extras for the app.</source>
             <translation>Des thèmes et d&apos;autres extras pour l&apos;application.</translation>
+        </message>
+        <message>
+            <source>Standard</source>
+            <translation>Standard</translation>
         </message>
     </context>
     <context>

@@ -1,6 +1,6 @@
 # Making extensions for VMagic All Body
 
-An extension is a separate program that works with [VMagic All Body](../../README.md), the webcam motion capture app for VRM avatars, or a set of [themes](THEMES.md), which need no program. A program can read the avatar's pose, move the avatar, and use some of the app's controls. It can be written in any language that can open a WebSocket.
+An extension is a separate program that works with [VMagic All Body](../../README.md), the webcam motion capture app for VRM avatars, or a set of [themes](THEMES.md), which need no program. A program can read the avatar's pose, move the avatar, and use the app's controls. It can be written in any language that can open a WebSocket.
 
 - **[THEMES.md](THEMES.md):** making themes. The rest of this page is about programs.
 - **[PROTOCOL.md](PROTOCOL.md):** every message, bone name and limit.
@@ -27,6 +27,8 @@ You can change the program and start it again as often as you like. The details 
 
 **[Body Sway](body-sway/)** is a complete extension rather than an example: in Seated mode the body follows the head, like a 2D VTuber model. It reads `headOffset` and sets `offset`. It is written in C#, and `body-sway/build.ps1` makes its package with nothing but what Windows comes with.
 
+**[AI control](mcp-server/)** is the MCP server in the app's store, which lets Claude, Codex and other AI assistants use the app. It shows how to manage the whole app with `app.manage`, and how to answer a button with a `guide`.
+
 ## Make your own
 
 1. **Copy an example** into a folder of your own, with `vmab.py` beside its script.
@@ -44,7 +46,7 @@ You can change the program and start it again as often as you like. The details 
 | `author`, `homepage`, `icon` | The icon is a square PNG in the package. The last two are optional |
 | `run` | `program`, an `.exe` in the package, and optionally its `arguments` |
 | `themes` | Instead of `run`, `permissions` and `settings`: the theme files of a [theme package](THEMES.md) |
-| `permissions` | Only what you need, as the user is asked to agree: `pose.read`, `pose.write`, `app.control` |
+| `permissions` | Only what you need, as the user is asked to agree: `pose.read`, `pose.write`, `app.control`, and `app.manage` for the whole app (needs `minAppVersion` 0.4.0) |
 | `settings` | Shown on your card, up to 40. The app remembers them |
 
 | Setting `type` | Also needs |
