@@ -8,7 +8,7 @@
   <img alt="VMagic All Body, a webcam motion capture app for VTubers, with a VRM avatar in Seated mode and the body, hand and face tracking settings" src="docs/screenshots/modern_ui_dark.png">
 </picture>
 
-![Version](https://img.shields.io/badge/version-0.3.0-2ea043)
+![Version](https://img.shields.io/badge/version-0.4.0-2ea043)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20x64-0078d4)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-00599c)
 ![Qt](https://img.shields.io/badge/Qt-6.10-41cd52)
@@ -21,7 +21,7 @@
 >
 > *"Pop out my avatar, switch OBS to my Just Chatting scene, start recording and make the avatar wave."*
 >
-> **[Set it up](#ai-control-with-obs)** · From version 0.4.0, not released yet
+> **[Set it up](#ai-control-with-obs)** · New in version 0.4.0
 
 ---
 
@@ -57,7 +57,7 @@
 | **Desktop mascot** | **Pop out avatar** puts the avatar in a borderless, see-through, click-through window that OBS can capture with transparency. |
 | **Stream Deck** | A bundled plugin switches modes, toggles hand tracking and calibrates, even while OBS or a game has the focus. |
 | **Extensions (early)** | Separate programs that read the live pose, move the avatar and use the app's controls, installed from one file after you approve what they may do. [Make your own](native/extensions/README.md). |
-| **AI control (MCP)** | From version 0.4.0, not released yet: an extension in the store lets Claude, Codex and other AI assistants use the whole app for you: settings, camera, avatar, poses and animations. With an MCP server for OBS beside it, one assistant [runs your avatar and OBS together](#ai-control-with-obs). Generate a key and follow the instructions in the app. [How it works](native/extensions/mcp-server/README.md). |
+| **AI control (MCP)** | New in version 0.4.0: an extension in the store lets Claude, Codex and other AI assistants use the whole app for you: settings, camera, avatar, poses and animations. With an MCP server for OBS beside it, one assistant [runs your avatar and OBS together](#ai-control-with-obs). Generate a key and follow the instructions in the app. [How it works](native/extensions/mcp-server/README.md). |
 | **Themes** | A built-in store with four themes: Frutiger Aero, Handwritten, Windows 11 and OpenDyslexic. Each has a light and a dark version that is checked for contrast. [Make your own](native/extensions/THEMES.md). |
 | **Polished UI** | Fluent 2 (Windows 11) design, live light and dark themes, your Windows accent colour, and six languages: English, Português (Brasil), Español, Français, 日本語 and 简体中文. |
 | **Accessible** | Any installed font, text up to 200%, a high-contrast look (or your Windows contrast theme), full keyboard access, and names and announcements for screen readers. |
